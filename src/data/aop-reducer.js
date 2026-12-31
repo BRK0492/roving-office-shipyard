@@ -106,6 +106,9 @@ export function safeAvatar(value) {
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
+/** Helpers that only look things up or plan; every other helper counts as a checkup. */
+const SEARCHERS = /^(explore|plan|web-fetch|claude-code-guide)$/i;
+
 /**
  * @param {object} deps
  * @param {string} deps.harness   the slug this feed subscribes to; events naming
@@ -137,6 +140,12 @@ export function createAopReducer({
    */
   const cast = createCast();
 
+  /**
+   * Helpers at work per session: session key → helper id → when it was last heard from.
+   * Kept apart from the sessions, because a helper may be heard before its parent is.
+   */
+  const helpers = new Map();
+
   /** Event ids already reduced, so a snapshot/stream overlap is harmless. */
   let seen = new Set();
 
@@ -154,11 +163,9 @@ export function createAopReducer({
       if (seen.size > 5000) seen = new Set([ev.id]);
     }
 
-    // TODO(ghosts): subagent sessions should materialise as translucent clones at
-    // the parent's desk (spec §6.1). Until the scene can do that they are
-    // skipped — spawning them normally would let one fan-out evict every real
-    // session from the room.
-    if (ev.session?.parent_id) return;
+    // A subagent is not somebody of its own here: while a session has helpers at work,
+    // its own worker is shown doing a checkup.
+    if (ev.session?.parent_id) return helper(ev);
 
     const key = keyOf(ev);
     if (!key) return;
@@ -281,6 +288,21 @@ export function createAopReducer({
     }
   }
 
+  /** A helper started, is still busy, or finished. */
+  function helper(ev) {
+    if (!ev.session.id || SEARCHERS.test(ev.session.agent_type ?? '')) return;
+    const key = `${ev.harness?.name ?? harness}:${ev.session.parent_id}`;
+    const busy = helpers.get(key) ?? new Map();
+    const before = busy.size;
+    if (ev.type === 'session.end') busy.delete(ev.session.id);
+    else busy.set(ev.session.id, now());
+    if (busy.size) helpers.set(key, busy); else helpers.delete(key);
+    const rec = sessions.get(key);
+    if (!rec) return;                       // announced when the parent turns up
+    rec.lastSeen = now();                   // a session with a busy helper is not gone
+    if (!before !== !busy.size) emit({ type: 'checkup', id: key, on: busy.size > 0 });
+  }
+
   function keyOf(ev) {
     const id = ev.session?.id;
     return id ? `${ev.harness?.name ?? harness}:${id}` : null;
@@ -349,6 +371,7 @@ export function createAopReducer({
       if (rec.colorLabel && clothes.color === undefined) {
         describeLater(key, rec, rec.colorLabel);
       }
+      if (helpers.has(key)) emit({ type: 'checkup', id: key, on: true });
         }
     // A reconnect replays from wherever the buffer starts, so the first event we
     // see for a session need not be its session.start. Take the variant from the
@@ -376,8 +399,8 @@ export function createAopReducer({
   function adoptActor(key, rec, actor) {
     const next = cast.adoptActor(key, actor);
     rec.who = cast.get(key) ?? rec.who;
-    if (!next) return;
-    emit({ type: 'rename', id: key, name: next });
+    // The actor goes along even if the name stays: it may be somebody the room knows.
+    emit({ type: 'rename', id: key, name: next ?? rec.who.name, actor });
   }
 
   /**
@@ -655,6 +678,7 @@ export function createAopReducer({
     if (!rec) return;
     for (const t of rec.tools.values()) if (t.timer) cancel(t.timer);
     sessions.delete(key);
+    helpers.delete(key);
     // Frees the first name for the next arrival without forgetting who this was, so
     // a resumed session is not renamed behind your back (see cast.retire).
     cast.retire(key);
@@ -664,6 +688,13 @@ export function createAopReducer({
   /** Retire sessions that went quiet — the only defence against a killed harness. */
   function reap() {
     const at = now();
+    // A helper whose end was never reported must not keep somebody checking for ever.
+    for (const [key, busy] of helpers) {
+      for (const [id, seenAt] of busy) if (seenAt < at - SESSION_TTL_MS) busy.delete(id);
+      if (busy.size) continue;
+      helpers.delete(key);
+      if (sessions.has(key)) emit({ type: 'checkup', id: key, on: false });
+    }
     for (const [key, rec] of sessions) {
       const ttl = rec.saysGoodbye ? FAREWELL_TTL_MS : SESSION_TTL_MS;
       if (rec.lastSeen < at - ttl) end(key);
@@ -682,6 +713,7 @@ export function createAopReducer({
         for (const t of s.tools.values()) if (t.timer) cancel(t.timer);
       }
       sessions.clear();
+      helpers.clear();
     },
   };
 }

@@ -1,4 +1,5 @@
-import { Agent } from './Agent.js';
+import { Worker } from '../shipyard/worker.js';
+import { crewKey } from '../shipyard/crew.js';
 import {
   AgentController, walk, face, follow, lookAt, sit, stand, stepTo, turnChair, wait,
   waitUntil, status, carry, act, vec,
@@ -65,7 +66,7 @@ const HOLD = 3600;               // "stay like this until told otherwise"
  * lands: who somebody is — a rename, a colour, a face — is not a movement, and being
  * told to go home outranks any button.
  */
-const HAND_HELD = new Set(['status', 'job', 'step', 'research', 'activity', 'dispatch']);
+const HAND_HELD = new Set(['status', 'job', 'step', 'research', 'activity', 'dispatch', 'checkup']);
 
 // The floor just inside the door, treated as somewhere people stand rather than a
 // single point, so a lift-load of arrivals spreads out along it (see crowd.js).
@@ -208,16 +209,12 @@ const takeUpPostAtDesk = (rec, desk, nav) => (
  * No `chairEntry` is recorded, because they never get into the chair to need a way out.
  */
 const standAtDesk = (rec, desk) => [
-  act(() => { rec.standingAtDesk = true; }),
   walk(() => desk.approach),
-  // Within arm's reach of it before touching it. The mat and the seat are the same patch
-  // of floor, so the chair has to go before there is anywhere to stand.
-  act(() => desk.pushChairAside(true)),
-  waitUntil(() => desk.chairAside === 1),
-  act(() => desk.setStanding(true)),
-  waitUntil(() => desk.raised === 1),
-  stepTo(desk.seat, 0.5),
+  act(() => { rec.standingAtDesk = true; rec.agent.trade = desk.trade ?? null; }),
+  // Up the shared stair, then along the deck or scaffold to the work.
+  ...(desk.climb ? desk.climb.map((leg) => follow(leg)) : [stepTo(desk.seat, 0.6)]),
   face(() => desk.sitRotation),
+  act(() => { rec.atPost = true; rec.agent.fixed = true; }),
 ];
 
 /**
@@ -228,8 +225,29 @@ const standAtDesk = (rec, desk) => [
  * themselves (see `sitDownAtDesk`). A desk that tidied itself the moment its occupant
  * walked off would be the ghost all over again.
  */
+/** The way back down from wherever on the climb somebody happens to be. */
+function wayDown(desk, at) {
+  const route = [...desk.climb[0], ...desk.climb[1].slice(1)];
+  let leg = 0;
+  let best = Infinity;
+  for (let i = 0; i < route.length - 1; i += 1) {
+    const a = route[i];
+    const b = route[i + 1];
+    const d = [b.x - a.x, b.y - a.y, b.z - a.z];
+    const to = [at.x - a.x, at.y - a.y, at.z - a.z];
+    const len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+    const k = Math.max(0, Math.min(1, (to[0] * d[0] + to[1] * d[1] + to[2] * d[2]) / len));
+    const off = Math.hypot(to[0] - d[0] * k, to[1] - d[1] * k, to[2] - d[2] * k);
+    if (off < best) { best = off; leg = i; }
+  }
+  return [{ x: at.x, y: at.y, z: at.z }, ...route.slice(0, leg + 1).reverse()];
+}
+
 const leavePostAtDesk = (rec, desk) => [
-  stepTo(desk.approach, 0.3),
+  act(() => { rec.atPost = false; rec.agent.fixed = false; }),
+  ...(desk.climb
+    ? [follow(wayDown(desk, rec.agent.position)), act(() => rec.agent.setElevation(0))]
+    : [stepTo(desk.approach, 0.5)]),
   act(() => { rec.standingAtDesk = false; }),
 ];
 
@@ -341,6 +359,10 @@ const wallClock = () => globalThis.performance?.now?.() ?? Date.now();
  */
 const RESEARCH_HOLD = 2.8;
 
+/** A checkup: seconds behind the instrument, and standing up in between. */
+const CHECKUP_LOOK = 7;
+const CHECKUP_NOTE = 2;
+
 /**
  * How long somebody waits at the printer for a fax to go.
  *
@@ -394,6 +416,8 @@ export class AgentManager {
     // the room finds them. Keyed on the source too, because two harnesses may each have
     // an agent called Sideline and they are not the same person.
     this.byActor = new Map();
+    // The fixed crew by name (src/shipyard/crew.js): their sessions come and go, they stay.
+    this.crew = new Map();
     this.listeners = new Set();
     this.feedListeners = new Set();
 
@@ -547,6 +571,34 @@ export class AgentManager {
     return sent;
   }
 
+  // --- The fixed crew -------------------------------------------------------
+
+  /** Put the teams that always belong here in the yard, resting until they have work. */
+  setCrew(names, source = null) {
+    for (const name of names) {
+      const key = crewKey(name);
+      if (!this.crew.has(key)) this._spawn({ id: `crew:${key}`, name, crew: key }, source);
+    }
+  }
+
+  /** A session turns out to belong to a crew member: it becomes a job of theirs. */
+  _joinCrew(mate, id, status = 'idle') {
+    mate.jobs.set(id, { id, title: null, status });
+    this.jobOwner.set(id, mate.agent.id);
+    this._emitChange();
+  }
+
+  /** The last session is over: the job is done, and they go and sit down. */
+  _crewDone(rec) {
+    rec.checkups.clear();
+    rec.checking = false;
+    rec.afterCheckup = null;
+    rec.agent.job = null;
+    rec.agent.setStep(null, null);
+    this.post.dropFor(rec.agent.id);
+    this._wander(rec);
+  }
+
   // -------------------------------------------------------------------------
   /**
    * @param {object} ev
@@ -568,6 +620,12 @@ export class AgentManager {
     // grouped, a session's id *is* its character's id.
     const rec = this.agents.get(this.jobOwner.get(ev.id) ?? ev.id);
     if (!rec) return;
+
+    // Kept up to date whatever else is going on, or a missed "finished" would leave
+    // somebody checking for ever.
+    if (ev.type === 'checkup') {
+      if (ev.on) rec.checkups.add(ev.id); else rec.checkups.delete(ev.id);
+    }
 
     // Already going up in a cone of light. The room has stopped taking instructions
     // about them: they are gone in a second either way, and every behaviour below
@@ -591,7 +649,25 @@ export class AgentManager {
    * there to keep the feed off it (see `pilot`).
    */
   _apply(rec, ev) {
+    if (rec.checkups.size && this._holdForCheckup(rec, ev)) return undefined;
+
     switch (ev.type) {
+      case 'checkup': {
+        if (ev.on) {
+          if (rec.checkups.size === 1) {
+            const idle = rec.jobs.get(ev.id)?.status === 'idle';
+            rec.afterCheckup = idle ? { type: 'status', id: ev.id, status: 'idle' } : null;
+          }
+          this._noteJob(rec, ev.id, { status: 'checking' });
+          return rec.checking ? this._emitChange() : this._checkup(rec);
+        }
+        // The last one is done: carry on with whatever came in meanwhile.
+        const next = rec.afterCheckup ?? { type: 'status', id: ev.id, status: 'working' };
+        rec.afterCheckup = null;
+        rec.checking = false;
+        this._noteJob(rec, ev.id, { status: 'working' });
+        return this._apply(rec, next);
+      }
       case 'status': {
         this._noteJob(rec, ev.id, { status: ev.status });
         return this._status(rec, ev.status);
@@ -599,6 +675,21 @@ export class AgentManager {
       // A live session is re-surnamed whenever it is given a new job. The person
       // is unchanged, so this must not disturb anything they are doing.
       case 'rename': {
+        if (rec.crew) return undefined;
+        // Somebody who walked in unnamed turns out to be one of the crew.
+        const mate = this.crew.get(crewKey(ev.actor));
+        if (mate) {
+          const jobs = [...rec.jobs.values()];
+          const checkups = [...rec.checkups];
+          this._remove(rec);
+          for (const job of jobs) {
+            this._joinCrew(mate, job.id, job.status);
+            if (job.status === 'checking') continue;
+            if (job.status !== 'idle') this._status(mate, job.status);
+          }
+          for (const id of checkups) this.handleEvent({ type: 'checkup', id, on: true });
+          return undefined;
+        }
         rec.agent.setName(ev.name);
         return this._emitChange();
       }
@@ -653,6 +744,16 @@ export class AgentManager {
       // is still open has not gone home. `ev.id` is absent when the detail panel drives
       // this by hand, and by hand means the person, so that still shows them out.
       case 'exit': {
+        if (rec.checkups.delete(ev.id) && !rec.checkups.size) {
+          rec.checking = false;
+          rec.afterCheckup = null;
+          if (rec.jobs.size > 1) this._status(rec, 'working');
+        }
+        if (rec.crew) {
+          rec.jobs.delete(ev.id);
+          this.jobOwner.delete(ev.id);
+          return rec.jobs.size ? this._emitChange() : this._crewDone(rec);
+        }
         if (ev.id && rec.jobs.size > 1 && rec.jobs.has(ev.id)) {
           rec.jobs.delete(ev.id);
           this.jobOwner.delete(ev.id);
@@ -896,8 +997,10 @@ export class AgentManager {
    * walking to the door; handing them a job would either strand them mid-stride or need
    * the leaving unwound, and a fresh arrival is both simpler and truer to what happened.
    */
-  _spawn({ id, name, actor = null, color, colorLabel = null, variant = null, avatar = null }, source = null) {
+  _spawn({ id, name, actor = null, color, colorLabel = null, variant = null, avatar = null, crew = null }, source = null) {
     if (this.agents.has(id) || this.jobOwner.has(id)) return;
+    const mate = this.crew.get(crewKey(actor));
+    if (mate) return this._joinCrew(mate, id);
 
     const actorKey = actor && source?.id ? `${source.id}|${actor}` : null;
     const held = actorKey ? this.agents.get(this.byActor.get(actorKey)) : null;
@@ -906,7 +1009,7 @@ export class AgentManager {
       this.jobOwner.set(id, held.agent.id);
       return this._emitChange();
     }
-    const agent = new Agent({
+    const agent = new Worker({
       id,
       name: name || id,
       // A colour the feed supplied is the agent's own — an OpenClaw agent with a
@@ -920,7 +1023,10 @@ export class AgentManager {
     });
     // Arrive outside the door — which for a floor up a flight of stairs means at the
     // foot of it, a storey below, with the climb still to come.
-    const arriveAt = this.props.stairs?.route[0] ?? DOOR.outside;
+    // The fixed crew is simply there already, near the benches.
+    const arriveAt = crew
+      ? (pick(this.props.couches ?? [])?.couch.approach ?? this.nav.randomInteriorPoint())
+      : this.props.stairs?.route[0] ?? DOOR.outside;
     agent.setPositionXZ(arriveAt.x, arriveAt.z);
     agent.setElevation(arriveAt.y ?? 0);
     agent.setRotation(0);                     // facing into the office (+z)
@@ -930,7 +1036,7 @@ export class AgentManager {
     // where it is about to walk, so people queue instead of walking through each
     // other (see crowd.js).
     const controller = new AgentController(agent, this.nav,
-      (walker, ux, uz) => wayBlocked(walker, this._people(), ux, uz),
+      (walker, ux, uz) => wayBlocked(walker, this._people().filter((a) => a.position.y < 0.3), ux, uz),
       () => this._people());
     const rec = {
       agent, controller, desk: null, coatHook: null, couchSeat: null, book: null,
@@ -946,7 +1052,14 @@ export class AgentManager {
       // The jobs this person has open, by the session each one arrived in. One on
       // arrival; more when the same actor's next session turns up (see above). The
       // character leaves when the last of them ends, not when the first does.
-      jobs: new Map([[id, { id, title: null, status: 'idle' }]]),
+      jobs: new Map(crew ? [] : [[id, { id, title: null, status: 'idle' }]]),
+      // Their place in the fixed crew, or null for somebody who is only visiting.
+      crew,
+      // Sessions of theirs whose helpers are checking the work; whether they are at it
+      // now; and what to go on with when it is done.
+      checkups: new Set(),
+      checking: false,
+      afterCheckup: null,
       // How this person is recognised across sessions, so `_remove` can stop
       // advertising them as somebody a later session can join.
       actorKey,
@@ -969,6 +1082,14 @@ export class AgentManager {
     controller.onIdle = () => this._idle(rec);
     this.agents.set(id, rec);
     this.jobOwner.set(id, id);
+    if (crew) {
+      this.crew.set(crew, rec);
+      this._peopleCache = null;
+      rec.arriving = false;
+      rec.coatHook = this.props.coatStand?.addCoat(agent.color) ?? null;
+      this._idle(rec);
+      return this._emitChange();
+    }
     if (actorKey) this.byActor.set(actorKey, id);
     this._peopleCache = null;
 
@@ -1247,6 +1368,55 @@ export class AgentManager {
    * genuinely unrecognised still wanders, which is the right shrug for a word we
    * do not know, but it says so first.
    */
+  /**
+   * While a session's helpers check the work, its worker does the checkup and other work
+   * waits. Only a question or an error comes first; the checkup resumes after that.
+   * Returns true when the event has been dealt with.
+   */
+  _holdForCheckup(rec, ev) {
+    const urgent = ev.type === 'status' && (ev.status === 'waiting' || ev.status === 'error');
+    if (urgent) {
+      rec.checking = false;
+      return false;
+    }
+    if (ev.type === 'checkup' && !ev.on) {
+      // Another session of the same worker is still being checked.
+      this._noteJob(rec, ev.id, { status: 'working' });
+      this._emitChange();
+      return true;
+    }
+    if (!['status', 'research', 'activity', 'dispatch'].includes(ev.type)) return false;
+    // A trip that was only worth watching live is not made afterwards.
+    rec.afterCheckup = ev.type === 'research' || ev.type === 'activity'
+      ? { type: 'status', id: ev.id, status: 'working' } : ev;
+    if (!rec.checkups.has(ev.id)) this._noteJob(rec, ev.id, { status: ev.status ?? 'working' });
+    if (!rec.checking) this._checkup(rec);
+    return true;
+  }
+
+  /** Walk to the survey instrument and measure, for as long as the checkup lasts. */
+  _checkup(rec) {
+    rec.checking = true;
+    const station = stationForRole('research', { from: rec.agent.position, serves: 'web' });
+    this._begin(rec, [
+      ...this._release(rec),
+      status('walking'),
+      ...(station ? [walk(() => this.spots.claim(station, rec.agent)), lookAt(station)] : []),
+      ...this._measure(station),
+    ]);
+    this._emitChange();
+  }
+
+  /** One round of measuring; `_idle` starts the next. */
+  _measure(station) {
+    return [
+      status('checking'),
+      act(() => this._propAt(station)?.scan?.(CHECKUP_LOOK)),
+      wait(CHECKUP_LOOK, { stooping: true }),
+      wait(CHECKUP_NOTE),
+    ];
+  }
+
   _status(rec, next) {
     switch (next) {
       case 'working': return this._work(rec);
@@ -1264,6 +1434,11 @@ export class AgentManager {
 
   // Collect job material, then sit at a desk and work.
   _work(rec) {
+    // Post that lands during a checkup stays in the box until the checkup is over.
+    if (rec.checkups.size) {
+      if (!rec.checking) this._checkup(rec);
+      return;
+    }
     // Theirs since they walked in. The retry is for the room that had no desk to
     // give them at the door: this is the moment it matters, so try again now.
     const desk = rec.desk ?? this._claimDesk(rec);
@@ -1362,9 +1537,11 @@ export class AgentManager {
       mailRun = fromMailbox;
     }
 
+    // Already at the workstation with the job in hand: carry on without walking off first.
+    const resume = !actions.length && rec.atPost;
+    if (!resume && !actions.length) actions.push(...this._release(rec));
     actions.push(
-      status('walking'),
-      ...takeUpPostAtDesk(rec, desk, this.nav),
+      ...(resume ? [] : [status('walking'), ...takeUpPostAtDesk(rec, desk, this.nav)]),
       carry(null),
       act(() => desk.setWorking(true)),
       status('working'),
@@ -1377,7 +1554,7 @@ export class AgentManager {
 
   // Waiting on input: stay at the desk if seated, but dim the screens.
   _wait(rec) {
-    if (rec.agent.seated && rec.desk) rec.desk.setWorking(false);
+    if (rec.desk) rec.desk.setWorking(false);
     this._begin(rec, [status('waiting'), wait(HOLD)]);
     this._emitChange();
   }
@@ -1445,7 +1622,7 @@ export class AgentManager {
           rec.shelf = this._propAt(station);
           rec.book = rec.shelf?.takeBook() ?? null;
         }),
-        carry('book', { color: 0x4f7a8a }),
+        
         status('researching'),
         wait(RESEARCH_HOLD, { reading: true }),
         act(() => this._returnBook(rec)),
@@ -1629,7 +1806,7 @@ export class AgentManager {
       walk(() => this.spots.claim(mb, rec.agent)),
       lookAt(mb),
       wait(0.7),
-      act(() => this._propAt(mb)?.deliver()),
+      act(() => { const at = this._propAt(mb); (at?.deliver ?? at?.print)?.call(at); }),
       carry(null),
       wait(0.3),
     ];
@@ -1790,7 +1967,7 @@ export class AgentManager {
       return { where: 'station' };
     }
 
-    if (roll < 2 / 3 && rec.desk) return { where: 'desk', desk: rec.desk };
+    if (roll < 2 / 3 && rec.desk && !rec.crew) return { where: 'desk', desk: rec.desk };
 
     return { where: 'station' };
   }
@@ -1930,7 +2107,7 @@ export class AgentManager {
     } else {
       actions.push(
         status('drinking'),
-        wait(2.6, { drinking: true }),
+        wait(rec.crew ? spread(20, 45) : 2.6, { drinking: true }),
         carry(null),
         status('idle'),
       );
@@ -1957,6 +2134,7 @@ export class AgentManager {
     if (!station) return undefined;
 
     this._begin(rec, [
+      ...this._release(rec),
       status('walking'),
       walk(() => this.spots.claim(station, rec.agent)),
       lookAt(station),
@@ -1996,7 +2174,7 @@ export class AgentManager {
       walk(couch.approach),
       ...sitDownOn(seat, COUCH_SEAT_HEIGHT),
       status('resting'),
-      wait(6.0),
+      wait(rec.crew ? spread(80, 160) : 6.0),
       ...standUpFrom(seat),
       act(() => { seat.occupiedBy = null; rec.couchSeat = null; rec.couch = null; }),
       status('idle'),
@@ -2006,6 +2184,7 @@ export class AgentManager {
 
   // Walk out through the door, then remove the agent.
   _leave(rec) {
+    if (rec.crew) return this._crewDone(rec);
     // Once is enough. A second instruction to go home — a duplicate `exit`, or a
     // source unticked while its people are already at the lift — would send someone
     // back to their chair to walk the whole way out again.
@@ -2178,6 +2357,17 @@ export class AgentManager {
     // long enough — which is the thing the buttons exist to stop. `_pilotTick` counts
     // the ten seconds and calls this again once they are let go.
     if (rec.pilot) return;
+
+    if (rec.checkups.size) {
+      if (!rec.checking) return this._checkup(rec);
+      rec.controller.push(this._measure(
+        stationForRole('research', { from: rec.agent.position, serves: 'web' }),
+      ));
+      return;
+    }
+
+    // The crew rests where it shows: mostly on a bench, now and then with a coffee.
+    if (rec.crew) return chance(0.85) ? this._rest(rec) : this._drinkBreak(rec);
 
     const roll = Math.random();
     if (roll < 0.45) {
@@ -2422,6 +2612,7 @@ export class AgentManager {
     this.scene.remove(rec.agent.root);
     rec.agent.dispose();
     this.agents.delete(rec.agent.id);
+    if (rec.crew) this.crew.delete(rec.crew);
     // Every session that was routing to them, and their advertisement as somebody a
     // later session could join. Left behind, the first would send a stray event to a
     // disposed character and the second would attach a new job to nobody.
@@ -2631,6 +2822,8 @@ export class AgentManager {
   // -------------------------------------------------------------------------
   update(dt) {
     let nearDoor = false;
+    // The list on the page has to follow what people do on their own as well.
+    let shown = '';
     /** Told to go home long enough ago that the room stops waiting. See `_beamOut`. */
     let overdue = null;
     // When the room was last drawn, which is the one thing `tidy` cannot find out
@@ -2647,6 +2840,7 @@ export class AgentManager {
       if (rec.leaving && rec.leaveAt < deadline) (overdue ??= []).push(rec);
 
       rec.controller.update(dt);
+      shown += `${rec.agent.status},`;
       this._pilotTick(rec, dt);
       this._deskDrink(rec, dt);
       this._checkDesk(rec);
@@ -2737,6 +2931,7 @@ export class AgentManager {
     // (see crowd.js declutterTags). Run after resolveOverlaps so it declutters
     // against where everyone actually ended up this frame, not last frame's spots.
     declutterTags(this._people());
+    if (shown !== this._shown) { this._shown = shown; this._emitChange(); }
   }
 
   /**

@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shipyard models</title>
+<script>
+  addEventListener('error', (e) => fetch('/done', { method: 'POST', body: `ERR ${e.message} ${e.filename}:${e.lineno}` }));
+</script>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<script type="module" src="/tools/shipyard-models/export.js"></script>

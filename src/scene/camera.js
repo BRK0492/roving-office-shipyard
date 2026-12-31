@@ -64,6 +64,11 @@ export function createControls(cam, domElement) {
   // zoom is the orthographic lens. Install today's limits before restoring so
   // an older preference is brought inside the current scene constraints.
   const restored = restoreCameraView(cam, controls);
+  if (!restored) {
+    // On a narrow screen, step back far enough to have the whole tug in view.
+    cam.zoom = Math.max(CAMERA.minZoom, Math.min(1, (cam.right / cam.top) * 1.2));
+    cam.updateProjectionMatrix();
+  }
   controls.update();
   clampPan(cam, controls);
   ensureOrbitDepth(cam, controls.target);

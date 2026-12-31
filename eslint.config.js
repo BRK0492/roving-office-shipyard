@@ -27,6 +27,12 @@ export default [
 
   js.configs.recommended,
 
+  // The gate also runs as a Cloudflare Worker, which has the same web-standard globals.
+  {
+    files: ['gate/**/*.mjs', 'tools/*.mjs', 'tools/**/build.mjs'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } },
+  },
+
   // The app: browser ES modules. `window.__dbg` and canvas work live here.
   //
   // `admin/` is the admin console, which is a browser module like the rest even though it
@@ -71,15 +77,6 @@ export default [
     },
   },
 
-  // The headless tools run scene modules in Node with a stubbed document, and the
-  // two harness pages are browser scripts loaded straight into bin/*.html.
-  {
-    files: ['bin/lib/headless-scene.js', 'bin/prop-portrait.js', 'bin/scene-map.js', 'bin/coplanar-probe.js'],
-    languageOptions: {
-      globals: { ...globals.node, ...globals.browser },
-    },
-  },
-
   {
     rules: {
       // The codebase idiom: `catch { /* state is a nicety, never a requirement */ }`.
@@ -88,5 +85,12 @@ export default [
       // Intentional in a few hot loops; the default is noise here.
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
     },
+  },
+
+  // The model builder draws in a browser page of its own.
+  {
+    files: ['tools/shipyard-models/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser } },
+    rules: { 'no-unused-vars': 'off' },
   },
 ];

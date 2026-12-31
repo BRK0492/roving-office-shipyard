@@ -20,6 +20,10 @@ tmp_rovo_*
 # committed into the first.
 .worktrees/
 
+# Your own yard: office, crew and Worker name
+yard.local.json
+.wrangler/
+
 # Build output
 .output/
 

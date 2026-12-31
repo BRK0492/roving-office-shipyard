@@ -54,6 +54,9 @@ let onGone = null;
 // --- reading ---------------------------------------------------------------
 
 /** Every scene in this office, hydrated into the shape the world builder wants. */
+/** The whole office document, as the server gave it. */
+export function getOffice() { return office; }
+
 export function listScenes() {
   return scenes;
 }
@@ -434,12 +437,7 @@ export async function removeScene(id) {
  * answer and not something to interrupt anyone about.
  */
 export async function claimLocalEndpoint() {
-  const wantsLive = scenes.some((scene) => getSources(scene.sources).some((def) => def.kind === 'aop'));
-  if (!wantsLive || office?.claimed) return false;
-  const res = await request('POST', `${base}/api/claim`);
-  if (!res?.ok) return false;
-  office = await res.json();
-  return true;
+  return false;
 }
 
 /** How often to say we are still here. Comfortably inside the server's window. */
@@ -618,7 +616,12 @@ async function send(method, url, body) {
  *
  * @param {{owner?: boolean, gone?: boolean}} [opts]
  */
+// This is a viewer. Typing the passcode and saying "somebody is watching" are the only
+// things it may send; everything that would change the office stays here.
+const ALLOWED = [/\/api\/passcode\?viewer=/, /\/api\/heartbeat(\?|$)/];
+
 async function request(method, url, body, { owner = false, gone = true } = {}) {
+  if (method !== 'GET' && !(method === 'POST' && ALLOWED.some((r) => r.test(url)))) return null;
   try {
     const res = await fetch(url, {
       method,

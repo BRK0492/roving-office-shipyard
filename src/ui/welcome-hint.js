@@ -96,18 +96,12 @@ export function createWelcomeHint() {
    * different origins and only one of them could ever be written down here. Same rule as
    * `src/ui/dev-panel.js`, which has the longer version of this note.
    */
-  const invite = node('span', 'welcome-invite');
-  const setup = node('a', '', 'setup yourself');
-  setup.href = '/agent-setup/';
-  setup.target = '_blank';
-  setup.rel = 'noopener noreferrer';
-  invite.append('If agent, ', setup, '.');
 
   const close = node('button', 'welcome-close', '×');
   close.type = 'button';
   close.setAttribute('aria-label', 'Dismiss welcome hint');
   close.addEventListener('click', () => dismiss());
-  hint.append(copy, ' ', shortcuts, ' ', invite, close);
+  hint.append(copy, ' ', shortcuts, close);
 
   /*
    * The whole hint dismisses it, not only the ×.
@@ -122,14 +116,7 @@ export function createWelcomeHint() {
    * link is excluded, because tapping *it* means "yes, show me", and dismissing the hint
    * out from under that tap would be the office deciding the visitor had finished reading.
    */
-  hint.addEventListener('click', (e) => {
-    // The link by identity rather than `closest('a')`: an anchor whose only child is text
-    // *is* the event target for a tap on that text, so the two are equivalent here — and
-    // this one needs nothing of the element beyond `===`, which keeps it testable against
-    // the stub page in test/lib/dom.js. Revisit if the link ever gains a child element.
-    if (e.target === setup) return;
-    dismiss();
-  });
+  hint.addEventListener('click', () => dismiss());
   document.getElementById('ui').appendChild(hint);
 
   let removeTimer = null;

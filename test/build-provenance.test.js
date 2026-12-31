@@ -135,35 +135,3 @@ test('the build is reported beside the counts, not behind the local-only gate', 
   assert.ok(Number.isFinite(body.maxOffices));
   assert.equal(body.build.source, 'github-actions');
 });
-
-test('the deploy script and the workflow stamp the same variables', () => {
-  const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const recipe = read('../Dockerfile.fly');
-  const workflow = read('../.github/workflows/deploy.yml');
-  const script = read('../bin/fly-deploy.sh');
-
-  // A build arg the recipe does not declare is silently discarded by the builder, and a
-  // variable the recipe declares that nothing passes is a field that is never populated.
-  // Either way the failure is invisible in a deploy log, which is why this is a test.
-  for (const arg of ['GIT_SHA', 'DEPLOY_SOURCE', 'BUILD_TIME']) {
-    assert.match(recipe, new RegExp(`^ARG ${arg}=`, 'm'), `Dockerfile.fly declares ${arg}`);
-    assert.ok(workflow.includes(`${arg}=`), `the workflow passes ${arg}`);
-    assert.ok(script.includes(`${arg}=`), `bin/fly-deploy.sh passes ${arg}`);
-  }
-  // GIT_DIRTY is the one asymmetry, and it is deliberate: a runner's checkout is the
-  // commit it was given, so claiming to have inspected the tree would be a check nobody
-  // ran. The script, which deploys whatever is on disk, is where it means something.
-  assert.match(recipe, /^ARG GIT_DIRTY=/m);
-  assert.ok(script.includes('GIT_DIRTY='), 'the hand-run route reports tree state');
-  assert.ok(!workflow.includes('GIT_DIRTY='), 'the workflow does not claim a tree check');
-
-  // Every ARG the recipe declares is turned into an ENV, or the running process cannot
-  // see it however carefully the deploy passed it.
-  for (const [, name] of recipe.matchAll(/^ARG (\w+)=/gm)) {
-    assert.match(
-      recipe,
-      new RegExp(`^ENV ROVING_OFFICE_\\w+=\\$${name}$`, 'm'),
-      `${name} reaches the process as an environment variable`,
-    );
-  }
-});

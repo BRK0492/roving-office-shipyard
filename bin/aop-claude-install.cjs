@@ -45,7 +45,7 @@ const { flags } = require('./lib/cli-flags.cjs');
 
 const HARNESS = 'claude-code';
 const MARKER = 'aop-send.cjs';
-const PLUGIN = 'roving-office';
+const PLUGIN = 'roving-office-shipyard';
 const PLUGIN_ID = `${PLUGIN}@${PLUGIN}`;   // plugin@marketplace, both named for the office
 
 const REPO = path.resolve(__dirname, '..');

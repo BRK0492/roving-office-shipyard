@@ -2,17 +2,16 @@
 import * as THREE from 'three';
 import { applyPalette } from './config.js';
 import { resolveTheme } from './projects.js';
-import { getScene, listScenes } from './office/office.js';
+import { getOffice, getScene, listScenes } from './office/office.js';
 import { addLighting, applyTimeOfDay } from './scene/lighting.js';
 import { applyNightLights, releaseNightLightAssets } from './scene/night-lights.js';
-import { buildEnvironment } from './scene/environment.js';
+import { buildYard, YARD_THEME } from './shipyard/hall.js';
 import { buildProps } from './scene/props.js';
-import { MailFlights } from './scene/mail.js';
-import { BirdFlights } from './scene/birds.js';
-import { CourierDeliveries } from './scene/courier.js';
 import { disposeSubtree, clearMaterialCache } from './scene/build.js';
+import { crewList } from './shipyard/crew.js';
 import { AgentManager } from './agents/AgentManager.js';
 import { createFeeds } from './data/feeds.js';
+import { getSource } from './data/sources.js';
 import { worldClock } from './time.js';
 
 /** The disposable shell, outlook and lighting, separate from the running office. */
@@ -22,7 +21,7 @@ function buildScenery(root, theme, { scene, lightsLevel }) {
   root.add(scenery);
   const lights = addLighting(scenery, theme.light);
   const sun = applyTimeOfDay(lights, worldClock.hours(), theme, scene);
-  const environment = buildEnvironment(scenery, theme);
+  const environment = buildYard(scenery);
   applyNightLights(environment.nightLights, lightsLevel(sun.lampOn));
   return { scenery, lights, environment };
 }
@@ -30,7 +29,7 @@ function buildScenery(root, theme, { scene, lightsLevel }) {
 /** Build a complete world for a scene and start its feeds once. */
 export function buildWorld(sceneId, { scene, overrides, lightsLevel, onFeedStatus }) {
   const project = getScene(sceneId) ?? listScenes()[0];
-  const theme = resolveTheme(project, overrides);
+  const theme = { ...resolveTheme(project, overrides), ...YARD_THEME };
   applyPalette(theme.palette);
   clearMaterialCache();
   const root = new THREE.Group();
@@ -38,18 +37,13 @@ export function buildWorld(sceneId, { scene, overrides, lightsLevel, onFeedStatu
   const scenery = buildScenery(root, theme, { scene, lightsLevel });
   const propHandles = buildProps(root, theme);
 
-  // Stable lookups also follow furniture moved or added by the editor.
-  const boxAt = (id) => propHandles.byStation[id] ?? propHandles.mailbox ?? null;
-  const mail = new MailFlights(root, boxAt);
-  // The letter channel's other vehicle: sometimes the window admits a bird
-  // instead of a plane (the roster by day, the owl by night — scene/birds.js).
-  const birds = new BirdFlights(root, boxAt);
-  const deliveries = new CourierDeliveries(root, { boxAt, ...scenery.environment });
-  const props = { ...propHandles, ...scenery.environment, mail, birds, deliveries };
+  // Work orders land at goods-in directly: no couriers, planes or birds, only our own agents.
+  const props = { ...propHandles, ...scenery.environment };
   const manager = new AgentManager(root, props);
+  manager.setCrew(crewList(getOffice()?.crew), getSource(project.sources?.[0]));
   const feeds = createFeeds(project.sources, { project, manager, onStatus: onFeedStatus });
   feeds.start((ev, def) => manager.handleEvent(ev, def));
-  return { project, theme, root, props, mail, birds, deliveries, manager, feeds, ...scenery };
+  return { project, theme, root, props, manager, feeds, ...scenery };
 }
 
 /**
@@ -57,7 +51,7 @@ export function buildWorld(sceneId, { scene, overrides, lightsLevel, onFeedStatu
  * layout reset: controllers, jobs, desk reservations and UI subscriptions survive.
  */
 export function changeAppearance(w, { scene, overrides, lightsLevel }) {
-  const theme = resolveTheme(w.project, overrides);
+  const theme = { ...resolveTheme(w.project, overrides), ...YARD_THEME };
   const previous = w.environment;
   const old = w.scenery;
   w.root.remove(old);
@@ -75,11 +69,6 @@ export function changeAppearance(w, { scene, overrides, lightsLevel }) {
   Object.assign(w.props, next.environment);
   Object.assign(w, next, { theme });
   w.manager.redecorate(previous);
-  w.deliveries.redecorate(next.environment, previous);
-  w.mail.relocate();
-  // Both vehicles come in through the window, so both need re-aiming when the
-  // window moves with the building.
-  w.birds.relocate();
   return w;
 }
 

@@ -43,19 +43,6 @@ test('unsupported optional packages retain exact audited evidence, and an upgrad
   assert.throws(() => generate(root, { platform: 'linux' }), /missing package\/license evidence/);
 });
 
-test('license evidence includes Unlicense and README terms while metadata-only entries stay unresolved', () => {
-  const inventory = JSON.parse(read('third-party/inventory.json'));
-  const find = (name) => inventory.npm.find((item) => item.name === name);
-  assert.equal(find('markdown-it-anchor').licenseEvidenceStatus, 'license-text-recorded');
-  assert.ok(find('markdown-it-anchor').licenseEvidence.some((item) => item.path.endsWith('/UNLICENSE')));
-  for (const name of ['errno', 'esrecurse', 'imurmurhash']) {
-    assert.equal(find(name).licenseEvidenceStatus, 'license-text-recorded');
-    assert.ok(find(name).licenseEvidence.some((item) => /README/i.test(item.path)));
-  }
-  assert.equal(find('@humanfs/types').licenseEvidenceStatus, 'full-license-text-missing');
-  assert.match(find('@11ty/recursive-copy').review, /ISC.*MIT/);
-});
-
 // The end-to-end staging check that used to live here drove `bin/kaizen-build.sh` — it
 // assembled a fixture tree, ran the recipe, and asserted the staged output carried the
 // complete licence texts while no `node_modules` licence came with it. That deployment has

@@ -86,7 +86,6 @@ export const SOURCES = [
     // The 2D chrome (picker, badge, switcher, rows) shows this portrait
     // instead of the glyph: the contributor's assistant avatar, shipped as a
     // static asset. The 3D name-tag keeps the vector mark — see Agent.js.
-    image: '/assets/muse-avatar.jpg',
     kind: 'aop',
     harness: 'muse',
     create: aopFactory('muse'),

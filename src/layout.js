@@ -13,6 +13,7 @@
 // settled at authoring time; the layout leans on structure (a trough needs its
 // window's span), never the other way round.
 
+import { BENCHES, OBSTACLES, PLACES, PLACE_LABEL, WORKSTATIONS } from './shipyard/plan.js';
 import { ROOM, RUG_COLORS, SOFA_COLORS, windowSpan, WINDOW_LEDGE_Y } from './config.js';
 
 // Workstations: one desk == one agent thread, and the headcount is the length of this
@@ -29,23 +30,7 @@ import { ROOM, RUG_COLORS, SOFA_COLORS, windowSpan, WINDOW_LEDGE_Y } from './con
 // the headcount — which is exactly why it is a flag here rather than a kind of its own.
 // The one thing it adds is that its surface travels, and that its occupant may work
 // either sitting or standing.
-export const DESKS = [
-  { id: 'desk-1', x: 12.0, z: 8.0, facing: Math.PI },
-  { id: 'desk-2', x: 20.5, z: 7.0, facing: Math.PI },
-  { id: 'desk-3', x: 6.5, z: 13.0, facing: 0 },
-  // The sit-stand desk, and it is one of the five rather than a sixth: an office does not
-  // grow a desk because somebody wants to stand at it, and the headcount is this list's
-  // length, so adding one would have hired somebody to justify the furniture.
-  //
-  // This one, of the five, for two reasons. It is the nearest desk to the camera and the
-  // best lit, so the thing worth seeing is where it can be seen — a raised top only reads
-  // as raised beside desk-3 at ordinary height, a few metres away in the same glance. And
-  // it is not desk-1, which stands on the rug: the mat would have landed on the rug and
-  // made a coplanar pair the probe fails the build over.
-  { id: 'desk-4', x: 13.5, z: 13.0, facing: 0, standing: true },
-  // Turned side-on so its occupant sits clear of desk-2's approach lane.
-  { id: 'desk-5', x: 21.5, z: 11.5, facing: -Math.PI / 2 },
-];
+export const DESKS = WORKSTATIONS;
 
 // Non-desk stations. Every prop in the room is a station with a purpose:
 //   bookshelf    -> looking up information (graph / web retrieval)
@@ -324,6 +309,16 @@ export const STATION_KINDS = {
  * arrives, somebody looks something up, something leaves — and the coats by the door
  * say who was here to do it.
  */
+// The yard's own sizes for the same kinds of place.
+const YARD_SIZE = {
+  bookshelf: [1.7, 0.9, 1.75], telescope: [0.5, 0.5, 1.0], waterCooler: [0.45, 0.35, 1.4],
+  coffee: [1.4, 0.7, 1.7], mailbox: [0.95, 0.6, 1.6], bin: [0.85, 0.85, 1.8],
+  inbox: [1.2, 0.75, 1.9], printer: [1.0, 0.65, 1.6], coatStand: [1.1, 0.35, null],
+};
+for (const [kind, [hw, hd, approachDist]] of Object.entries(YARD_SIZE)) {
+  Object.assign(STATION_KINDS[kind], { hw, hd, offX: 0, offZ: 0, approachDist, label: PLACE_LABEL[kind] });
+}
+
 export const JOB_ROLES = ['census', 'intake', 'research', 'dispatch'];
 
 /**
@@ -424,11 +419,11 @@ export function stationForRole(role, { from = null, serves = null } = {}) {
  * room, on the same terms as where the desks are.
  */
 export const CHANNELS = {
-  courier: true,
+  courier: false,
   // The letter channel's other vehicle: sometimes the window admits a bird
   // instead of a paper plane (scene/birds.js). Off, every letter is a plane —
   // the same one-sided coin the courier switch already mints.
-  birds: true,
+  birds: false,
   // Which bird flies the post. 'roster' is the mixed shift — the weighted day
   // draw with the owl on nights — and any single species pins every flight to
   // that bird. A room's choice, saved with the room like the switches above.
@@ -571,97 +566,9 @@ export function postBoxFor(rng = Math.random, arrival = 'letter') {
  * that wants *a* bookshelf asks `stationsOfKind()` and anything that wants *the* mailbox
  * keeps asking for it by name.
  */
-export const STATIONS = {
-  bookshelf: station('bookshelf', 'bookshelf', 13.1, 1.0, { x: 13.1, z: 3.0 }),
-  waterCooler: station('waterCooler', 'waterCooler', 1.5, 8.6, { x: 3.2, z: 8.6 }),
-  coffee: station('coffee', 'coffee', 1.6, 16.8, { x: 3.3, z: 16.8 }),
-  mailbox: station('mailbox', 'mailbox', 1.4, 4.2, { x: 3.1, z: 4.2 }),
-  // Out of the doorway corner and onto the back wall.
-  //
-  // It stood at (1.2, 1.5) with its standing room at (2.6, 2.2), and that spot was
-  // wrong three times over. The door's leaf hinges on the left jamb at x 2.06 and
-  // swings inward to 0.46π, so open it runs from (2.06, 0.0) to (2.40, 2.66) — and
-  // the bin's standing room sat 0.26 off the centre plane of it, less than half a
-  // body. The leaf swung through whoever was binning something and stayed in them
-  // for the whole discard. Worse, their own arrival is what opened it: the proxy in
-  // `AgentManager.update` reads anybody within 2.6 in x of the opening as somebody
-  // coming or going, and the bin's spot is 0.8. And the room had already written
-  // down that nobody should be standing there: `randomInteriorPoint` refuses to let
-  // a wanderer stop inside DOORWAY_DEPTH of the opening, ±(DOOR_HALF + 0.8), on the
-  // grounds that anybody idling on the way in is somebody every later arrival has to
-  // get past. (2.6, 2.2) is inside that rectangle, so the bin's standing room
-  // contradicted a rule the room had already made about its own doorway.
-  //
-  // Here instead: past the printer, tucked into the corner where the back wall runs
-  // out at the room's open edge. It went first to the stretch *between* the bookshelf
-  // and the printer, at 19.0, which was right about the wall and wrong about the room —
-  // paper is at that end (reference one side, print the other), but 19.0 is the middle
-  // of a window, and a bin under a window is a bin somebody put down rather than a bin
-  // that lives somewhere. The corner is where a bin goes.
-  //
-  // The corner was not free until now: the monstera stood in it, and moving that plant
-  // down the east edge to join the bush is what opened it (see DECOR.plants). Still the
-  // printer's neighbour, so failed work crumpled beside the machine that prints it is
-  // still the same errand — 2.2 off the printer's footprint rather than the 0.97 it had,
-  // which is the cost of being in the corner and worth it.
-  //
-  // Quieter still, which was the point of moving it out of the doorway in the first
-  // place: it is now the furthest station in the room from the door, in the one pocket
-  // of floor no route to anywhere else crosses. `z` is unchanged, so the lip keeps the
-  // same 0.2 off the plaster the printer was measured to; `x` leaves 0.6 of floor
-  // beyond the bin's own footprint, so it reads as *in* the corner and not falling off
-  // the edge of the cutaway.
-  bin: station('bin', 'bin', 24.9, 0.76, { x: 24.9, z: 2.31 }),
-  // Nudged clear of desk-3's approach lane at (6.5, 16.5).
-  // 17.9 rather than 17.8, to clear desk-3's standing room by a hair rather than
-  // graze it by one. Measuring the footprints put the inbox's body edge at
-  // z 16.99 and desk-3's standing room ends at z 17.00, so the shipped room carried
-  // a 0.20 x 0.01 overlap — nobody competing for floor, but a fault by the room's
-  // own rules, and one the editor now refuses anybody to recreate.
-  inbox: station('inbox', 'inbox', 9.6, 17.9, { x: 9.6, z: 16.0 }),
-  // The last clear pocket of the back wall: desk-6 runs out to x 19.5 and the
-  // monstera's spread starts at 23.45, so this is the one stretch left. (Written when
-  // the room had a sixth desk and the monstera stood in the corner, neither of which is
-  // true now — the desk went, and the plant moved down the east edge to make room for
-  // the bin. So nothing pins this end of the run any more, and the printer stays at 21.4
-  // because it is where it looks right rather than because it is the only place left:
-  // the telescope is a pane away on one side and the bin is in the corner on the other,
-  // which is the arrangement the wall now has.)
-  // Set closer to the wall than the bookshelf is, because it is deeper: measured
-  // so its back stands 0.2 off the plaster, which is the gap the machine's cables and
-  // its castors want and as near flush as a prop on wheels should ever look.
-  printer: station('printer', 'printer', 21.4, 0.85, { x: 21.4, z: 2.85 }),
-  // At the window, along from the printer.
-  //
-  // "At the window" is the whole placement, and only two spots in the room are at one.
-  // The back wall carries two openings — `WINDOWS.back` in config.js, at x 5.58..11.58
-  // and x 14.95..21.45 — and the printer at 21.4 stands at the right-hand end of the
-  // second. So this is that window: same glass, a few paces along.
-  //
-  // And this is the pane. An opening is three lights across (`cols` in `buildWindow`),
-  // so the second one runs 17.12..19.28 and its centre is 18.20 — which is the window's
-  // own centre, since three panes put the middle one in the middle. A telescope aimed
-  // through the join between two panes is aimed at a mullion; this one looks out of
-  // the middle of a light.
-  //
-  // It sat at 16.9 first, which was the centre of the *free frontage* rather than of
-  // anything you can see: the bin was at 19.0 then and the space between it and the
-  // bookshelf was all there was. The bin has since gone to the corner past the printer,
-  // which is what made the pane available. Derived from `windowSpan` rather than
-  // written out, so a window that moves takes the telescope with it.
-  //
-  // The neighbours: the bookshelf runs out to 14.5, the ace standee stands on the sill
-  // at 16.03 — the centre of the *first* pane, by the same arithmetic — and the planted
-  // trough's sill board starts at 18.40. All three clear, and the standee and this now
-  // have a pane each, which is tidier than the pair of them crowding one.
-  //
-  // `z` is derived, not chosen: the objective overhangs the tripod by 1.16 at −z (see
-  // `telescopeMetrics` in scene/props/telescope.js), and the wall's inner face is at
-  // `wallT / 2` = 0.2, so 1.40 puts the lens 0.04 inside the plaster line — right at
-  // the glass, looking out of it, without the tube buried in the wall.
-  telescope: station('telescope', 'telescope', 18.2, 1.40, { x: 18.2, z: 2.92 }),
-  coatStand: { kind: 'coatStand', id: 'coatStand', x: 5.8, z: 1.4, facing: 0 },
-};
+export const STATIONS = Object.fromEntries(PLACES.map(([kind, id, x, z, facing]) => [id, {
+  kind, id, x, z, facing, approach: { x, z }, lookRotation: 0,
+}]));
 
 /** Every station of one kind, in the order they were added. */
 export function stationsOfKind(kind) {
@@ -714,8 +621,9 @@ export const FURNITURE_KINDS = {
     // that a seated agent's knees clear the couch's front panel, and no further. The
     // couch's own geometry is measured to agree with this (see props/couch.js).
     seatOffsets: [
-      { x: -1.1, z: -0.05 },
-      { x: 1.1, z: -0.05 },
+      { x: -1.35, z: -0.05 },
+      { x: 0, z: -0.05 },
+      { x: 1.35, z: -0.05 },
     ],
   },
   armchair: {
@@ -766,19 +674,9 @@ export const FURNITURE_LIMITS = { min: 0, max: 24 };
  * Ids follow the stations' convention, and for the same reason: the first of a kind is
  * named after the kind, so the couch the room was authored with is `couch`.
  */
-export const FURNITURE = [
-  // Under the desks in the middle of the room, which is where it has always been — it
-  // was a fixture in `DECOR` until it became a kind like any other.
-  { id: 'rug', kind: 'rug', x: 12, z: 8, facing: 0, color: null },
-  // Reading corner on the open edge: couch, a table at the end of it, and a lamp to
-  // read by. The couch's back is at -z, so its occupants look toward +z.
-  {
-    id: 'couch', kind: 'couch', x: 20.5, z: 15.5, facing: 0, color: null,
-    approach: { x: 20.5, z: 18.0 }, seats: [],
-  },
-  { id: 'sideTable', kind: 'sideTable', x: 23.4, z: 15.2, facing: 0 },
-  { id: 'floorLamp', kind: 'floorLamp', x: 17.8, z: 16.8 },
-];
+export const FURNITURE = BENCHES.map((b) => ({
+  ...b, kind: 'couch', color: null, approach: { x: b.x, z: b.z }, seats: [],
+}));
 
 /** Every piece of furniture of one kind, in the order they were added. */
 export function furnitureOfKind(kind) {
@@ -921,8 +819,8 @@ export const DECOR = {
   // draggable in the editor for the same reason.
   wallClock: {
     x: ROOM.wallT / 2 + 0.02,
-    y: 4.7,
-    z: 16.8,
+    y: 7.4,
+    z: 5.4,
     w: 3.4,
     h: 1.5,
     facing: Math.PI / 2,   // rotates the face from +z to +x, i.e. into the room
@@ -945,27 +843,7 @@ export const DECOR = {
   // by their position in this array, which worked only for as long as the array was
   // fixed — inserting a plant renumbered every plant after it, so a saved layout
   // quietly moved the wrong ones.
-  plants: [
-    // The three that carry the season, at the size they need to read from across
-    // the room: the big leafy plant between the coat stand and the bookshelf, and
-    // two more out on the open edge.
-    { id: 'plant-1', kind: 'bush', x: 9.5, z: 1.6, scale: 1.4, seasonal: true, facing: 0 },
-    // Down the east edge to stand with the bush, out of the corner it used to hold.
-    // It was the only thing in that corner, which is what made the corner available
-    // for the bin — and the two big seasonal plants read better as a pair than as one
-    // at each end of the same edge. 2.5 apart, which leaves 0.38 between their spreads:
-    // near enough to be a group, far enough to be two plants.
-    { id: 'plant-2', kind: 'monstera', x: 24.5, z: 9.0, scale: 1.55, seasonal: true, facing: 0 },
-    { id: 'plant-3', kind: 'bush', x: 24.6, z: 11.5, scale: 1.65, seasonal: true, facing: 0 },
-
-    // Evergreen, in the body of the room. The hero is a big fig on the beige wall,
-    // in the one stretch of it that had nothing on it — between the coffee machine
-    // and the window, so everyone waiting on a shot of coffee stands in greenery.
-    { id: 'plant-4', kind: 'fig', x: 1.8, z: 13.2, scale: 1.5, facing: 0 },
-    // Blades, not a canopy: this is the gap between the mailbox and the water
-    // cooler, and a plant that spread out here would be in the way of both.
-    { id: 'plant-5', kind: 'snake', x: 1.5, z: 6.6, scale: 1.25, facing: 0 },
-  ],
+  plants: [],
 };
 
 /**
@@ -1341,9 +1219,11 @@ export function obstacleFootprints() {
     });
   };
 
+  OBSTACLES.forEach(([x0, z0, x1, z1], i) => {
+    f.push({ key: `hall:${i}`, x0, z0, x1, z1, soft: false, berth: 0, role: 'prop' });
+  });
   for (const d of DESKS) {
-    rect(`desk:${d.id}`, d, DESK_BODY);
-    stand(`desk:${d.id}`, d, DESK_BODY, DESK_APPROACH);
+    rect(`desk:${d.id}`, d, d.body);
   }
 
   /**

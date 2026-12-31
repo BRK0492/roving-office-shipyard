@@ -50,6 +50,21 @@ const MIN_GAP = AGENT_RADIUS * 2;
 const PASSES = 8;
 
 /**
+ * Two people who meet head-on both step to their own right, and so past each other.
+ * The yard has long straight walkways, where simply waiting became a staring match.
+ */
+function keepRight(agents, nav) {
+  const held = agents.filter((a) => a.heldUp > 0.4 && !a.seated && !a.onRoute && !a.fixed);
+  for (const a of held) {
+    const facing = a.root.rotation.y;
+    const met = held.some((b) => b !== a
+      && Math.hypot(b.position.x - a.position.x, b.position.z - a.position.z) < 1.6
+      && Math.cos(b.root.rotation.y - facing) < -0.3);
+    if (met) shift(a, -Math.cos(facing), Math.sin(facing), 0.03, nav);
+  }
+}
+
+/**
  * Push apart anybody sharing space. Call once per frame, after everyone has
  * moved.
  *
@@ -67,6 +82,7 @@ const PASSES = 8;
 export function resolveOverlaps(agents, nav) {
   if (agents.length < 2) return 0;
   let separated = 0;
+  keepRight(agents, nav);
 
   for (let pass = 0; pass < PASSES; pass++) {
     let touched = 0;
@@ -86,7 +102,7 @@ export function resolveOverlaps(agents, nav) {
         // holds the flight, the rest wait at the end they are getting on at, where
         // they are ordinary standing bodies again and this pass gives them room.
         // See `_stepFollow` and `_mountBlocked` in states.js.
-        if (a.onRoute || b.onRoute) continue;
+        if (a.onRoute || b.onRoute || a.fixed || b.fixed) continue;
 
         let dx = b.position.x - a.position.x;
         let dz = b.position.z - a.position.z;
@@ -376,48 +392,39 @@ export class StandingSpots {
 
 // ---------------------------------------------------------------------------
 
-// How close two agents have to be before their name tags visibly collide.
-// Bigger than MIN_GAP — bodies can be legally shoulder to shoulder in a queue
-// while their five-unit-wide pills (Agent.js TAG_WORLD_W) still overlap by most
-// of their width — smaller than a full tag, so two people at neighbouring desks
-// a couple of units apart both keep theirs.
-const TAG_CLUSTER_RADIUS = 1.8;
+/** Which way is right and up on the screen, in the hall. Set each frame by main.js. */
+export const tagView = { right: new THREE.Vector3(0.75, 0, -0.66), up: new THREE.Vector3(-0.36, 0.83, -0.42) };
 
 /**
- * Thin the name tags in a crowd.
+ * Keep every name readable: tags that would cover each other are stacked.
  *
- * `StandingSpots` and `resolveOverlaps` do their job correctly: a queue really
- * is bodies a shoulder apart. But the tag floating over each head is drawn wide
- * enough to read from across the room (see Agent.js TAG_WORLD_W, and the
- * comment above it on why it has to be that big), and several of those over a
- * two-metre queue paint one illegible block regardless of how well the floor
- * space underneath was shared out. That is a screen-space problem, so it gets
- * its own pass rather than being folded into either of the floor-space ones.
+ * People on a bench sit closer together than their names are wide. Everybody in the yard
+ * is one of ours and worth naming, so nobody's tag is hidden; from the front of the
+ * picture to the back, a tag that would land on another moves up until it is clear.
  *
- * One tag per local cluster survives — the lowest id, the same tie-break
- * `goesFirst` already uses — so it is the same one every frame rather than
- * flickering between neighbours as positions shift by a few centimetres.
- *
- * Only reducing to 0 or 1: a half-faded pill in a crowd is still a smear, not a
- * softer version of the same information, so there is nothing worth showing in
- * between. Called unconditionally, including while riding an agent in first
- * person — safe only because `syncRideVisuals` in main.js runs later in the same
- * frame and overwrites every agent's fade with its own distance-based number
- * whenever a ride is in progress, which is also why this file does not need to
- * know whether one is.
- *
- * @param {Array<{id: string, position: THREE.Vector3, setTagFade: function}>} agents
+ * @param {Array<{position: THREE.Vector3, tagBox: function, liftTag: function}>} agents
  */
 export function declutterTags(agents) {
-  for (const a of agents) {
-    let outranked = false;
-    for (const b of agents) {
-      if (b === a) continue;
-      if (String(b.id) >= String(a.id)) continue;
-      const dx = b.position.x - a.position.x;
-      const dz = b.position.z - a.position.z;
-      if (Math.hypot(dx, dz) < TAG_CLUSTER_RADIUS) { outranked = true; break; }
+  const { right: r, up: u } = tagView;
+  const tags = agents.map((agent) => {
+    const { x, y, z } = agent.position;
+    const { half, height, above } = agent.tagBox();
+    const at = x * u.x + (y + above) * u.y + z * u.z;
+    return { agent, half, height, across: x * r.x + y * r.y + z * r.z, at, up: at };
+  }).sort((a, b) => a.at - b.at);
+  const placed = [];
+  for (const tag of tags) {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const other of placed) {
+        if (Math.abs(tag.across - other.across) >= tag.half + other.half) continue;
+        const gap = (tag.height + other.height) / 2;
+        if (Math.abs(tag.up - other.up) >= gap - 1e-4) continue;
+        tag.up = other.up + gap;
+        moved = true;
+      }
     }
-    a.setTagFade(outranked ? 0 : 1);
+    placed.push(tag);
+    tag.agent.liftTag((tag.up - tag.at) / Math.max(0.3, u.y));
   }
 }

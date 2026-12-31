@@ -87,7 +87,7 @@ export function createSourcePicker() {
   sub.id = 'sp-description';
   sub.className = 'sp-sub';
   const guide = node('a', '', 'connect your agents via plugins');
-  guide.href = '/docs/user/connect-your-agents.html';
+  guide.href = 'https://therovingoffice.com/docs/user/connect-your-agents.html';
   guide.target = '_blank';
   guide.rel = 'noopener noreferrer';
   // The same offer the welcome hint makes, repeated here because that hint is an
@@ -96,7 +96,7 @@ export function createSourcePicker() {
   // are guaranteed to meet the one-line route. Two links rather than one because they
   // are two audiences: the first is for reading how, the second for having it done.
   const selfSetup = node('a', '', 'let an agent set itself up');
-  selfSetup.href = '/agent-setup/';
+  selfSetup.href = 'https://github.com/BRK0492/roving-office/blob/main/docs/setup.md';
   selfSetup.target = '_blank';
   selfSetup.rel = 'noopener noreferrer';
   sub.append('Select one or more sources, and ', guide, ' — or ', selfSetup, '.');

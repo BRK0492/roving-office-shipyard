@@ -185,6 +185,7 @@ export const STATUS_GROUPS = [
     statuses: [
       { key: 'working', label: 'writing', color: 0x59b36f },
       { key: 'researching', label: 'researching', color: 0x3f9f8e },
+      { key: 'checking', label: 'checkup', color: 0xd9a441 },
       { key: 'waiting', label: 'waiting', color: 0x9fbf5e },
     ],
   },
@@ -305,9 +306,9 @@ export const RUG_COLORS = {
 // Room footprint. Interior spans x:[0,W] z:[0,D]; only the two far walls exist
 // (z=0 "back" wall in sage, x=0 "left" wall in white) so it reads as a cutaway.
 export const ROOM = {
-  W: 26,
-  D: 20,
-  H: 8,
+  W: 46,
+  D: 33,
+  H: 21,
   wallT: 0.4,
 };
 
@@ -470,10 +471,10 @@ export const FLOOR_TOP = FLOOR_THICKNESS / 2;
 // Camera (orthographic isometric). Orbit is allowed but constrained so the
 // scene always reads as a cosy diorama rather than flipping behind the walls.
 export const CAMERA = {
-  frustum: 22,
-  position: [26, 25, 26],
-  target: [12, 1.5, 10],
-  minZoom: 0.7,
+  frustum: 26,
+  position: [57.1, 41, 55.2],
+  target: [23.5, 7.2, 17],
+  minZoom: 0.3,
   maxZoom: 8,  // close enough to inspect one desk and its materials
   allowRotate: true,
   // Vertical tilt limits (radians from straight down).

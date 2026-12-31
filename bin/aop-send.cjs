@@ -36,6 +36,7 @@ const { spawn } = require('child_process');
 // directory belongs to, and how much may be said about it. Extracted once a
 // long-lived bridge needed the same answers; see bin/lib/aop-core.cjs.
 const core = require('./lib/aop-core.cjs');
+const team = require('./lib/team.cjs');
 const {
   AOP_VERSION, DIR, SETTINGS_FILE, ALIAS_FILE,
   readJson, writeJsonAtomic,
@@ -315,7 +316,7 @@ function flusherIsWorking() {
  * while we are in flight neither loses its events nor has them sent twice.
  */
 async function runFlush() {
-  const endpoint = resolveEndpoint();
+  const endpoint = resolveEndpoint(team.sharedEndpoint());
   if (!endpoint) return;
 
   // Drain until empty, not once. Hooks that fire while we are in flight are told not
@@ -368,7 +369,7 @@ async function main() {
 
   // No office running? Then there is nothing to do, and we said we would not
   // shell out to git or touch caches in that case.
-  const endpoint = resolveEndpoint();
+  const endpoint = resolveEndpoint(team.sharedEndpoint());
   if (!endpoint?.url) process.exit(0);
 
   let payload = {};
@@ -429,6 +430,12 @@ async function main() {
       session: wireSession(ev.session),
       payload: ev.payload ?? {},
     };
+    // A name the harness gave itself wins; a helper has no name of its own.
+    if (!envelope.session.actor && !envelope.session.parent_id) {
+      const actor = team.teamName(ev.session.cwd);
+      if (actor) envelope.session.actor = actor;
+    }
+    if (team.minimal(endpoint)) return JSON.stringify(team.minimise(envelope));
     const project = deriveProject(ev.session.cwd);
     if (project) envelope.project = project;
     if (ev.ext) envelope.ext = ev.ext;

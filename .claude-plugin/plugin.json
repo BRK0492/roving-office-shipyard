@@ -1,12 +1,12 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
-  "name": "roving-office",
-  "version": "0.15.7",
-  "description": "Watch your Claude Code sessions as characters in a soft-3D isometric office: desks, bookshelf trips, coffee runs, subagents as ghosts, and a paper airplane for every task that lands.",
+  "name": "roving-office-shipyard",
+  "version": "0.16.0",
+  "description": "Shows your Claude Code sessions as workers in a shipyard, each under the name of its team.",
   "author": {
     "name": "Mike Cannon-Brookes"
   },
-  "homepage": "https://github.com/atlassian-labs/roving-office",
+  "homepage": "https://github.com/BRK0492/roving-office",
   "keywords": [
     "observability",
     "visualisation",

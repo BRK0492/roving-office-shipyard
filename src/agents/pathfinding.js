@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ROOM, DOOR } from '../config.js';
 import { obstacleFootprints } from '../layout.js';
+import { HIDDEN } from '../shipyard/plan.js';
 
 // Grid-based nav mesh + A* so agents walk around furniture instead of through
 // it. The grid covers the interior floor *plus* the entrance stoop, joined by a
@@ -54,6 +55,10 @@ const TIGHT_REACH = 1;
 // dozens of these runs. 1.0 is the knee of that curve.
 const TIGHT_PENALTY = 1.0;
 
+// What a step out of sight costs extra, so that people mostly walk where you can see them.
+const HIDDEN_PENALTY = 2;
+const outOfSight = (x, z) => HIDDEN.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+
 export class NavGrid {
   constructor() {
     this.cols = Math.ceil((ROOM.W - MIN_X) / CELL);
@@ -63,6 +68,11 @@ export class NavGrid {
     // because `_markTight` (below) needs to ask about furniture specifically.
     this.furniture = new Uint8Array(this.cols * this.rows);
     this.tight = new Uint8Array(this.cols * this.rows);
+    this.hidden = new Uint8Array(this.cols * this.rows);
+    for (let i = 0; i < this.hidden.length; i++) {
+      const { x, z } = this.cellCenter(i % this.cols, Math.floor(i / this.cols));
+      if (outOfSight(x, z)) this.hidden[i] = 1;
+    }
     this.rebuild();
   }
 
@@ -333,7 +343,7 @@ export class NavGrid {
         const step = (dx !== 0 && dz !== 0) ? 1.414 : 1;
         // Passable, but costed extra if it puts a shoulder past the cell's own
         // centre and into whatever's next door (see TIGHT_PENALTY above).
-        const cost = step + (this.tight[ni] ? TIGHT_PENALTY : 0);
+        const cost = step + (this.tight[ni] ? TIGHT_PENALTY : 0) + (this.hidden[ni] ? HIDDEN_PENALTY : 0);
         const tentative = gScore.get(current) + cost;
         if (tentative < (gScore.get(ni) ?? Infinity)) {
           came.set(ni, current);
@@ -404,7 +414,7 @@ export class NavGrid {
       const cz = Math.floor(Math.random() * this.rows);
       if (this.isBlocked(cx, cz)) continue;
       const { x, z } = this.cellCenter(cx, cz);
-      if (z < 1.0) continue;                       // keep wandering indoors
+      if (z < 1.0 || outOfSight(x, z)) continue;                       // keep wandering indoors
       // Not in the doorway, either. Somebody with nothing to do who stops here is
       // standing on the way in, and everyone who arrives afterwards has to get past
       // them — which is how the entrance came to collect a small crowd.

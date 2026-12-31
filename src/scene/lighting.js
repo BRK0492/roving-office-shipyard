@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROOM } from '../config.js';
+import { LITE } from '../shipyard/assets.js';
 import { lerp } from '../ease.js';
 import { clamp01 } from '../measure.js';
 
@@ -11,7 +12,7 @@ import { clamp01 } from '../measure.js';
 // takes are all derived from the world clock. That is what makes scrubbing the
 // clock in the developer panel move the shadows across the floor.
 
-const SUN_DISTANCE = 46;         // how far out the directional light sits
+const SUN_DISTANCE = 80;         // how far out the directional light sits
 
 // Daylight window. Kept fixed rather than per-season: the seasons already differ
 // in sun height and warmth, and a winter day that ends at 16:00 mostly reads as
@@ -169,8 +170,8 @@ export function addLighting(scene, lightSpec) {
   // The sun. Position, colour and intensity are all set by applyTimeOfDay().
   const sun = new THREE.DirectionalLight(0xffe6bd, 1.5);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  const s = 34;
+  sun.shadow.mapSize.set(LITE ? 2048 : 4096, LITE ? 2048 : 4096);
+  const s = 36;
   sun.shadow.camera.left = -s;
   sun.shadow.camera.right = s;
   sun.shadow.camera.top = s;
@@ -179,8 +180,8 @@ export function addLighting(scene, lightSpec) {
   // Generous, because the sun now swings out much further at dawn and dusk than
   // the old fixed position ever sat; too tight a far plane simply drops shadows.
   sun.shadow.camera.far = SUN_DISTANCE * 2.6;
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.05;
   sun.shadow.radius = 3;
   sun.shadow.blurSamples = 8;
   sun.target.position.set(ROOM.W * 0.5, 0, ROOM.D * 0.5);

@@ -43,20 +43,20 @@ export function askForPasscode({ keycard, submit }) {
     const card = node('form', 'pp-card');
     card.setAttribute('aria-labelledby', 'pp-title');
 
-    const title = node('h1', 'pp-title', 'This office has a passcode');
+    const title = node('h1', 'pp-title', 'The shipyard has an access code');
     title.id = 'pp-title';
 
     const sub = node('p', 'pp-sub');
     sub.append('Office ', node('span', 'pp-keycard', keycard),
-      ' is locked by whoever opened it. Ask them for the passcode — it is not the keycard.');
+      ' is locked. Type the access code of the office.');
 
     const field = node('input', 'pp-field');
     field.type = 'password';
     field.autocomplete = 'current-password';
-    field.placeholder = 'Passcode';
+    field.placeholder = 'Access code';
     field.setAttribute('aria-label', `Passcode for office ${keycard}`);
 
-    const go = node('button', 'pp-go', 'Open the office');
+    const go = node('button', 'pp-go', 'Open the gate');
     go.type = 'submit';
 
     const problem = node('p', 'pp-problem');
@@ -64,12 +64,9 @@ export function askForPasscode({ keycard, submit }) {
     // field keeps focus throughout and a screen reader would otherwise never hear it.
     problem.setAttribute('role', 'alert');
 
-    const away = node('a', 'pp-away', 'Go to your offices');
-    away.href = '/offices';
-
     const row = node('div', 'pp-row');
     row.append(field, go);
-    card.append(title, sub, row, problem, away);
+    card.append(title, sub, row, problem);
     host.appendChild(card);
     (document.getElementById('ui') ?? document.body).appendChild(host);
 

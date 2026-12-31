@@ -1,8 +1,9 @@
+import { tagView } from './agents/crowd.js';
+import { takeCode } from './shipyard/key.js';
 import * as THREE from 'three';
 import {
   keycard, loadOffice, officeInfo, watchOffice, claimLocalEndpoint,
-  listScenes, getScene, initialSceneId, rememberActive,
-  addScene, setSceneSources, setSceneLook, removeScene, renameScene, watchScenes,
+  listScenes, initialSceneId, rememberActive, watchScenes,
   isOwner, tryPasscode, setPasscode, closeOffice,
 } from './office/office.js';
 import { openNewOffice } from './office/new-office.js';
@@ -13,12 +14,12 @@ import {
 import { createRenderer } from './scene/renderer.js';
 import { saveCameraView } from './scene/camera-view.js';
 import { applyTimeOfDay, dayLength, declinationFor, createReflectionEnvironment } from './scene/lighting.js';
-import { applyNightLights } from './scene/night-lights.js';
 import { buildWorld, changeAppearance, disposeWorld } from './world.js';
-import { applyLayout, resetLayout, stationsOfKind } from './layout.js';
+import { stationsOfKind } from './layout.js';
 import { createFpvRide } from './fpv.js';
 import { setTagLegibility, tagLegibilityFor } from './agents/Agent.js';
 import { CAMERA, ROOM } from './config.js';
+import { LITE } from './shipyard/assets.js';
 import { BUILDING_LIST, SEASON_LIST } from './projects.js';
 import {
   createFrameController,
@@ -32,7 +33,6 @@ import { createSceneSwitcher } from './ui/switcher.js';
 import { createKeycardChip } from './ui/keycard-chip.js';
 import { createKeycardDialog } from './ui/keycard-dialog.js';
 import { askForPasscode } from './ui/passcode-prompt.js';
-import { createSourcePicker } from './ui/source-picker.js';
 import { createSourceBadge } from './ui/source-badge.js';
 import { createShortcutsPanel, press, register, registerGesture } from './ui/shortcuts.js';
 import { createWelcomeHint } from './ui/welcome-hint.js';
@@ -43,7 +43,6 @@ import { createNorthCompass } from './ui/north-compass.js';
 import { hemisphereOf } from './ui/place-map.js';
 import { copySceneToClipboard } from './ui/photo.js';
 import { recallPanel, rememberPanel } from './ui/panel-state.js';
-import { officePath } from './office/keycard.js';
 import { createEditor } from './editor/editor.js';
 import { worldClock } from './time.js';
 
@@ -54,7 +53,10 @@ const loading = document.getElementById('loading');
 // Only the world (room, props, agents, feed) is rebuilt when you switch project,
 // so your camera framing survives the swap.
 
-const renderer = createRenderer({ canvas });
+const renderer = createRenderer({ canvas, pixelRatio: Math.min(window.devicePixelRatio, LITE ? 1.6 : 2) });
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.toneMappingExposure = 0.95;
 
 /**
  * How big the picture actually is, in CSS pixels.
@@ -164,8 +166,6 @@ let automaticLightLevel = 0;
  * @type {?object}
  */
 let badge = null;
-/** @type {?object} */
-let sourcePicker = null;
 
 /**
  * The furniture editor. Declared here for the same reason as the two above: it is built
@@ -206,10 +206,8 @@ const onFeedStatus = (summary, states) => badge?.setStatus(summary, states);
  * room out and looking at it in another building is still a keystroke away — it is
  * the same layout blob, exported from one scene and imported into the other.
  */
-function applySceneLayout(sceneId) {
-  const stored = getScene(sceneId)?.record?.layout;
-  if (stored) applyLayout(stored);
-  else resetLayout();
+function applySceneLayout() {
+  // The hall has one fixed plan; the layout stored with the office belongs to its own room.
 }
 
 /** Build a complete world for a scene and start its feed (src/world.js). */
@@ -222,16 +220,8 @@ function makeWorld(sceneId) {
  * Tear the world down and build the named scene in its place.
  *
  * @param {string} sceneId
- * @param {object} [opts]
- * @param {boolean} [opts.keepOverrides]  leave season/building alone. Set when
- *   rebuilding the *same* scene after a developer-panel change — a rolled scene
- *   would otherwise snap straight back to the look it was stored with, which
- *   made the season buttons appear broken.
  */
-function activateScene(sceneId, { keepOverrides = false } = {}) {
-  const next = getScene(sceneId);
-  if (!keepOverrides && next?.look) overrides = { ...next.look };
-
+function activateScene(sceneId) {
   // Teardown must come first: the material cache is shared by reference and
   // keyed on colour, so building the new world before releasing the old one
   // would leave the newcomer holding materials that teardown then disposes.
@@ -268,204 +258,20 @@ function activateScene(sceneId, { keepOverrides = false } = {}) {
  */
 function paintBadge() {
   const feeds = world?.feeds;
-  badge.setSources(feeds?.defs ?? [], { clickable: true });
+  badge.setSources(feeds?.defs ?? [], { clickable: false });
   badge.setStatus(feeds?.summary ?? { state: 'idle' }, feeds?.states ?? []);
 }
 
-/**
- * Ask which sources should fill the active scene.
- *
- * The choice is stored with the scene, so it is the office's — anyone else holding
- * the keycard will find the room fed the same way. `testDataPinned` comes back from
- * the picker rather than being inferred: it is the difference between the Test Data
- * a scene starts with and the Test Data someone asked for (see source-picker.js).
- */
-function openPicker() {
-  const scene = world?.project;
-  if (!scene) return;
-
-  sourcePicker.show({
-    current: scene.sources,
-    testDataPinned: scene.record?.testDataPinned ?? false,
-    // The demo office is shared and authored, so the live sources are shown but not
-    // offered, and the note says where they can be had instead.
-    locked: reserved,
-    onOpenOwnOffice: () => leaveForOwnOffice(),
-    onPick: async (sourceIds, { testDataPinned } = {}) => {
-      const updated = await setSceneSources(scene.id, sourceIds, { testDataPinned });
-      switcher.setScenes(listScenes());
-      keycardChip.setOffice(officeInfo());
-      applySources(sourceIds, updated);
-    },
-  });
-}
+/** What the yard listens to is set where the office is made, not on this page. */
+function openPicker() {}
 
 /**
- * Point the room we are standing in at a new set of sources, without rebuilding it.
- *
- * This used to be `activateScene`, and the room paid for it: a rebuild throws away
- * the building, the furniture, the mail in flight and every character in the room,
- * so ticking a second harness on emptied the office to redecorate it and the agents
- * you were already watching came back — if they came back — behind a fresh feed and
- * a fresh reception. Nothing about a different set of feeds asks for a different
- * *room*.
- *
- * So the difference is moved instead, in the order a person would see it happen:
- * the feeds that went are stopped, their characters get up and walk out, and the
- * feeds that arrived are already running by the time the picker has closed.
- *
- * @param {string[]} sourceIds
- * @param {?object} [updated]  the scene record the office now holds, if it changed.
- *   `setSceneSources` replaces the record rather than editing it, so the world would
- *   otherwise go on holding a scene that names the sources it used to have — and the
- *   picker reads that on the way in.
- */
-function applySources(sourceIds, updated = null) {
-  if (!world) return;
-  if (updated) world.project = updated;
-
-  const { removed } = world.feeds.sync(sourceIds, { project: world.project });
-  // Their feed has stopped, so nothing is driving them any more: left alone they
-  // would stand at their desks forever, still wearing a mark the office no longer
-  // subscribes to.
-  world.manager.showOut(removed);
-
-  // T and Y come and go with Test Data, and the badge with the whole set.
-  syncSourceShortcuts();
-  switcher.setActive(world.project);
-  paintBadge();
-
-  // Emptied rather than changed: same as opening a scene with nothing chosen, so
-  // ask again rather than leaving a room that is about to be empty with no reason.
-  if (!world.feeds.defs.length) openPicker();
-}
-
-/** "New scene": a fresh building and season, filled with test agents. */
-async function createScene() {
-  const scene = await addScene();
-  if (!scene) return;
-  switcher.setScenes(listScenes());
-  activateScene(scene.id);
-}
-
-/**
- * Leave the demo office for one of your own.
- *
- * Offered wherever the demo office would otherwise invite an edit it cannot honour:
- * the switcher row, and the note in the source picker.
- *
- * A failure opens Your offices, where the retry button, error message and keycard
- * field are available without sending someone back around the demo entrance.
- */
-async function leaveForOwnOffice() {
-  try {
-    await openNewOffice();
-  } catch (err) {
-    console.warn(`[office] could not cut a keycard: ${err.message}`);
-    window.location.href = '/offices?create-failed=1';
-  }
-}
-
-/**
- * Delete a scene, walking out of it first if it is the one we are standing in.
- *
- * The room has to be left before it is removed, because the world holds live feeds
- * and a scene record that would no longer exist. Which room to walk into is the
- * next one along, or the previous one if this was the last — the same thing a
- * person would do.
- */
-async function deleteScene(id) {
-  const list = listScenes();
-  const at = list.findIndex((s) => s.id === id);
-  const successor = list[at + 1] ?? list[at - 1] ?? null;
-  const standingHere = world?.project?.id === id;
-
-  if (standingHere && successor) activateScene(successor.id);
-
-  const result = await removeScene(id);
-  switcher.setScenes(listScenes());
-  if (!result.ok) {
-    // The refusal is a real answer — the last scene cannot go — so put us back
-    // where we were rather than leaving the menu disagreeing with the room.
-    if (standingHere && successor) activateScene(id);
-    console.warn(`[office] scene not deleted: ${result.reason}`);
-  }
-}
-
-/**
- * Name a scene, or clear the name and let its feeds name it again.
- *
- * The record is swapped rather than edited, exactly as a change of sources is
- * (`applySources`), so the world stops holding a scene that still answers to the old
- * name — the source picker's heading reads it, and so does the trash can's tooltip.
- *
- * @param {string} id
- * @param {string} name  empty means "back to the derived name"
- */
-async function nameScene(id, name) {
-  const updated = await renameScene(id, name);
-  if (!updated) return;
-  if (world?.project?.id === id) world.project = updated;
-  switcher.setScenes(listScenes());
-  switcher.setActive(world?.project);
-}
-
-/**
- * Redecorate the running office with a changed season or building, and keep it.
- *
- * The scene panel is how a scene's look gets chosen in practice, so the choice
- * is stored: an office is a set of rooms someone arranged, and a season that
- * reverted on reload would make the panel a toy. Authored scenes are exempt —
- * their look belongs to src/projects.js, and overwriting it would quietly redecorate
- * the demo office for everyone.
- */
+ * Redecorate the running office with a changed season or building. */
 function applyOverrides(next) {
   overrides = { ...overrides, ...next };
   changeAppearance(world, { scene, overrides, lightsLevel });
   scenePanel?.setState({ ...lookState(), lights: lightsMode });
   updateWallClock();
-  saveLook(world.project);
-}
-
-/**
- * How long after the last nudge of the sun the look is written to the office.
- *
- * A bearing arrives from a slider, so a single turn of the room is a few dozen
- * values; the room follows every one of them and the office hears about the last.
- */
-const LOOK_SAVE_DEBOUNCE_MS = 400;
-
-/** @type {?ReturnType<typeof setTimeout>} */
-let lookSaveTimer = null;
-
-/**
- * Keep the look somebody chose, so the room comes back that way.
- *
- * Authored scenes are exempt — their look belongs to src/projects.js, and
- * overwriting it would quietly redecorate the demo office for everyone.
- *
- * The look is read *now* and written later, rather than read when the timer fires.
- * A drag reschedules this on every value, so the last one scheduled is the final
- * one either way — and a scene switched during those 400ms would otherwise have
- * this send the new room's season under the old room's id.
- */
-function saveLook(scene) {
-  if (scene.record?.authored) return;
-  const id = scene.id;
-  const look = {
-    season: world.theme.season,
-    building: world.theme.building,
-    bearing: world.theme.bearing,
-    lat: world.theme.lat,
-    lon: world.theme.lon,
-  };
-  clearTimeout(lookSaveTimer);
-  lookSaveTimer = setTimeout(() => {
-    lookSaveTimer = null;
-    setSceneLook(id, look)
-      .then(() => switcher.setScenes(listScenes()))
-      .catch(() => {});
-  }, LOOK_SAVE_DEBOUNCE_MS);
 }
 
 /**
@@ -531,7 +337,6 @@ function applyPlace(lat, lon) {
   if (turned) overrides = { ...overrides, bearing: world.theme.bearing };
   if (turned) northCompass?.show();
   scenePanel.setState(lookState());
-  saveLook(world.project);
 }
 
 /** An angle brought back into 0–359 whole degrees, whichever way round it arrived. */
@@ -554,7 +359,6 @@ function applyBearing(deg) {
   if (world) world.theme.bearing = bearing;
   northCompass?.show();
   scenePanel.setState(lookState());
-  saveLook(world.project);
 }
 
 // --- The office ----------------------------------------------------------
@@ -567,7 +371,12 @@ function applyBearing(deg) {
 // stands over the loading line and resolves with the office document once the passcode
 // opens it, so everything below this await is unchanged by the existence of passcodes.
 const office = await loadOffice({
-  onLocked: () => {
+  onLocked: async () => {
+    const code = takeCode();
+    if (code) {
+      const opened = await tryPasscode(code);
+      if (opened.ok) return opened.office;
+    }
     loading.textContent = '';
     return askForPasscode({ keycard, submit: (typed) => tryPasscode(typed) });
   },
@@ -594,8 +403,6 @@ const reserved = Boolean(office.reserved);
 
 // The scene to open with: the one you were last in, else the office's first.
 const startId = initialSceneId();
-const startScene = getScene(startId);
-if (startScene?.look) overrides = { ...startScene.look };
 // Each demo visit gets its own look, without changing the shared starting rooms.
 // The world clock starts unshifted, so the sun and wall clock follow this browser's time.
 if (reserved) {
@@ -622,7 +429,6 @@ const overlay = createOverlay(world.manager, {
 });
 
 badge = createSourceBadge({ onClick: () => openPicker() });
-sourcePicker = createSourcePicker();
 
 const switcher = createSceneSwitcher({
   scenes: listScenes(),
@@ -634,15 +440,6 @@ const switcher = createSceneSwitcher({
     activateScene(id);
   },
   // In the demo office the row is a way out rather than a way to add: see `reserved`.
-  onCreate: () => (reserved ? leaveForOwnOffice() : createScene()),
-  ...(reserved
-    ? {
-      createLabel: 'Open your own office',
-      createNote: 'A fresh keycard, and rooms you can point at your own agents',
-    }
-    : {}),
-  onDelete: reserved ? undefined : deleteScene,
-  onRename: reserved ? undefined : nameScene,
 });
 
 /**
@@ -710,7 +507,6 @@ const keycardDialog = createKeycardDialog({
 // the machine's adapters are posting here, and a padlock when it asks for a passcode.
 const keycardChip = createKeycardChip({
   keycard,
-  onOpen: () => keycardDialog.show(officeInfo()),
 });
 keycardChip.setOffice(office);
 
@@ -748,7 +544,6 @@ claimLocalEndpoint().then(() => keycardChip.setOffice(officeInfo()));
 watchScenes({
   onScene: (scene) => {
     if (scene.id !== world?.project?.id) return;
-    editor?.adopt(scene.record.layout ?? null);
     switcher.setScenes(listScenes());
   },
 });
@@ -837,14 +632,6 @@ function setLights(mode) {
   scenePanel.setState({ ...lookState(), lights: lightsMode });
 }
 
-register({
-  id: 'scene-panel',
-  keys: ['S'],
-  label: 'Show/hide {SCENE} panel',
-  group: 'Scene',
-  order: 2,
-  onPress: () => scenePanel.toggle(),
-});
 
 // Moving the camera about, which OrbitControls dispatches for itself — so these are
 // description-only rows, like the editor's drag.
@@ -915,17 +702,6 @@ register({
 // the same destination as the developer panel's link, offered as a key because the
 // panel you would open to find the link is the one thing you cannot read when the
 // question is "did anything arrive at all".
-register({
-  id: 'logs',
-  keys: ['G'],
-  label: 'Show activity logs',
-  group: 'Developer',
-  order: 1,
-  onPress: () => {
-    const at = officePath(window.location?.pathname ?? '');
-    if (at) window.location.href = `/office/${at.keycard}/debuglog`;
-  },
-});
 
 // A bare `C`, not `⌘C`. The registry can express the command key — that is what made
 // `⌘C` bindable in the first place — but taking the browser's copy away and then handing
@@ -951,29 +727,7 @@ editor = createEditor({
   getWorld: () => world,
 });
 
-register({
-  id: 'edit',
-  keys: ['E'],
-  label: 'Turn on/off {EDIT} mode',
-  group: 'Edit Mode',
-  order: 0,
-  onPress: () => {
-    // Not available from inside somebody's head. Dragging furniture is done by pointing
-    // at the floor from above, and a perspective lens at eye level cannot see the floor
-    // it would need to point at — so entering edit mode steps out of the ride first.
-    if (!editor.isOpen && ride.id) ride.exit();
-    editor.toggle();
-  },
-});
 
-register({
-  id: 'edit-paths',
-  keys: ['P'],
-  label: 'Show / hide agent paths',
-  group: 'Edit Mode',
-  order: 1,
-  onPress: () => editor.togglePaths(),
-});
 
 // Documentation-only, because the editor dispatches these itself: they are modal, and
 // binding them here would leave dead entries in the help panel every time edit mode was
@@ -986,55 +740,12 @@ register({
 // Their labels used to open with "While editing:", which the `Edit Mode` heading now says
 // once for all of them. A precondition belongs in the section it applies to, not repeated
 // down every row of it.
-registerGesture({
-  id: 'edit-select',
-  keys: ['Click'],
-  label: 'Select item',
-  group: 'Edit Mode',
-  order: 2,
-});
 // One row for three keys that all act on the selected prop. They are alternatives rather
 // than a chord, so the slash separator; which of the three does what is carried by the
 // label reading in the same order as the keys.
-registerGesture({
-  id: 'edit-turn',
-  keys: ['[', ']', 'Del'],
-  sep: '/',
-  label: 'Rotate / delete selected item',
-  group: 'Edit Mode',
-  order: 4,
-});
 // The four arrows as one cap rather than four, because they are one gesture with four
 // directions rather than four things to learn — and because the registry joins a list of
 // keys with `+`, which would read as a chord you have to hold all of at once.
-registerGesture({
-  id: 'edit-nudge',
-  keys: ['←→↑↓'],
-  label: 'Nudge selected item by one snap',
-  group: 'Edit Mode',
-  order: 5,
-});
-registerGesture({
-  id: 'edit-duplicate',
-  keys: ['⌘', 'D'],
-  label: 'Duplicate selected item',
-  group: 'Edit Mode',
-  order: 6,
-});
-registerGesture({
-  id: 'edit-undo',
-  keys: ['⌘', 'Z'],
-  label: 'Undo last movement',
-  group: 'Edit Mode',
-  order: 7,
-});
-registerGesture({
-  id: 'edit-drag',
-  keys: ['Drag'],
-  label: 'Move furniture & props (+ `Opt` ignores grid)',
-  group: 'Edit Mode',
-  order: 3,
-});
 
 // The roster is plain markup filled in by the overlay, with nothing else interested in
 // whether it is on screen, so a class is the whole implementation — and the class is
@@ -1042,7 +753,7 @@ registerGesture({
 // which is the fallback for a browser with nothing stored.
 const ROSTER = 'agent-panel';
 const roster = document.getElementById(ROSTER);
-roster?.classList.toggle('hidden', !recallPanel(ROSTER, true));
+roster?.classList.toggle('hidden', !recallPanel(ROSTER, window.innerWidth >= 700));
 
 register({
   id: 'roster',
@@ -1061,6 +772,8 @@ register({
 
 // The roster's × fires that binding rather than repeating it, so the class above stays
 // the one implementation of showing and hiding the roster.
+document.getElementById('agents-button')
+  ?.addEventListener('click', () => press('roster'));
 document.getElementById('agent-panel-close')
   ?.addEventListener('click', () => press('roster'));
 
@@ -1131,14 +844,6 @@ function syncSourceShortcuts() {
 }
 syncSourceShortcuts();
 
-register({
-  id: 'source',
-  keys: ['D'],
-  label: 'Select Datasources for this scene',
-  group: 'Scene',
-  order: 0,
-  onPress: () => openPicker(),
-});
 
 // Bound but not listed. Escape closing whatever is in front of you is a convention
 // older than this app, and a panel that spends a row explaining it is spending
@@ -1333,12 +1038,16 @@ if (window.visualViewport) {
 }
 
 const timer = new THREE.Timer();
-window.__dbg = { get world(){return world} };
+let frame = 0;
+let taggedZoom = null;
+window.__dbg = {
+  get world() { return world; }, camera, controls, renderer, clock: worldClock,
+  /** Run the yard ahead without drawing, for checking. */
+  step(seconds) { for (let t = 0; t < seconds; t += 0.04) advance(0.04); },
+  draw() { renderer.shadowMap.needsUpdate = true; renderer.render(scene, activeCamera()); },
+};
 
-function animate(timestamp) {
-  requestAnimationFrame(animate);
-  timer.update(timestamp);
-  const dt = Math.min(timer.getDelta(), 0.05);
+function advance(dt) {
   if (world) {
     world.manager.update(dt);
     // Each desk runs the board on its second screen — and only while it is being
@@ -1356,9 +1065,6 @@ function animate(timestamp) {
     // easing back to its resting pitch once they walk away.
     for (const t of world.props.telescopes ?? []) t.scope?.update(dt);
     world.props.door?.update(dt);
-    world.mail.update(dt);
-    world.birds.update(dt);
-    world.deliveries.update(dt);
     highlightSelected();
     // Cheap: a handful of uniform writes. Doing it per frame is what makes
     // scrubbing the clock feel continuous rather than stepped.
@@ -1366,8 +1072,17 @@ function animate(timestamp) {
     // The street lamps and ceiling fittings ride the same clock, so dusk brings
     // them up as the sun goes down — unless the scene panel is overriding it.
     automaticLightLevel = sun.lampOn;
-    applyNightLights(world.props.nightLights, lightsLevel(automaticLightLevel));
+    world.environment.updateYard(dt, lightsLevel(automaticLightLevel));
   }
+}
+
+function animate(timestamp) {
+  requestAnimationFrame(animate);
+  timer.update(timestamp);
+  const dt = Math.min(timer.getDelta(), 0.05);
+  tagView.right.setFromMatrixColumn(camera.matrixWorld, 0);
+  tagView.up.setFromMatrixColumn(camera.matrixWorld, 1);
+  advance(dt);
   scenePanel.update(dt);
   devPanel.update(dt);
   // After manager.update(), so the route ribbons are drawn from where people have just
@@ -1382,6 +1097,10 @@ function animate(timestamp) {
     controls.update();
     clampPan(camera, controls);
   }
+  if (camera.zoom !== taggedZoom) { taggedZoom = camera.zoom; refreshTagLegibility(); }
+  // Shadows need not follow every frame; the light version draws them less often.
+  frame += 1;
+  if (frame % (LITE ? 4 : 2) === 1) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, activeCamera());
 }
 
@@ -1537,4 +1256,4 @@ startHostApi({
  * screenshot can ever show — see the note on checking the work in AGENTS.md. This is the
  * only way to photograph the gizmos and the panel.
  */
-if (new URLSearchParams(window.location.search).get('edit') === '1') editor.enter();
+

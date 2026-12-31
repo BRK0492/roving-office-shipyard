@@ -110,7 +110,7 @@ const TAG_INWORLD_SCALE = 0.28;
 let tagLegibility = 1;
 
 /** The tag height, in CSS pixels, that keeps a name readable. */
-export const TAG_TARGET_PX = 30;
+export const TAG_TARGET_PX = 27;
 
 /**
  * Set the correction, in multiples of the tag's natural size.
@@ -121,7 +121,7 @@ export const TAG_TARGET_PX = 30;
 export function setTagLegibility(scale) {
   const next = Number(scale);
   if (!Number.isFinite(next) || next <= 0) return tagLegibility;
-  tagLegibility = Math.max(0.6, Math.min(2.5, next));
+  tagLegibility = Math.max(0.6, Math.min(3.2, next));
   return tagLegibility;
 }
 
@@ -737,6 +737,7 @@ export class Agent {
     ctx.fillText(label, dotCx + dotR + gap, dotCy + 2);
 
     this._dotRadiusPx = dotR;
+    this._pill = { w: boxW, h: boxH };
     return { dotCx, iconCx };
   }
 
@@ -766,7 +767,6 @@ export class Agent {
   resizeTag() {
     this._sizeNameTag();
     if (this._tagLayout) this._placeTagSprites(this._tagLayout);
-    this._placeStepChip();
   }
 
   /** The pill's own size, which is all `_tagScale` means for the name sprite. */
@@ -863,6 +863,21 @@ export class Agent {
    * Only meaningful in `inWorld` mode, where the viewer is close enough for
    * proximity to matter — see FPV.tagFadeNear in config.js for who decides.
    */
+  /** The room the tag takes up around its anchor, in world units (see crowd.js). */
+  tagBox() {
+    const k = (TAG_WORLD_W / TAG_W) * tagPartScale(this._tagScale);
+    return { half: (this._pill.w * k) / 2 + 0.06, height: this._pill.h * k * 1.06, above: TAG_Y };
+  }
+
+  /** Ease the tag up by this much, to clear somebody else's. */
+  liftTag(by) {
+    if (this._tagMode === 'inWorld') return;
+    this._tagLift = (this._tagLift ?? by) + (by - (this._tagLift ?? by)) * 0.15;
+    for (const sprite of [this.nameTag, this.statusDot, this.sourceIcon]) {
+      if (sprite) sprite.position.y = TAG_Y + this._tagLift;
+    }
+  }
+
   setTagFade(fade) {
     const f = clamp01(fade);
     if (f === this._tagFade) return;

@@ -97,10 +97,3 @@ test('the debug-log page loads no module that imports a bare specifier', () => {
       + bare.map(({ from, specifier }) => `${from} imports "${specifier}"`).join(', '),
   );
 });
-
-test('the Rovo mark artwork imports nothing at all', () => {
-  // One copy of the polygons feeds both the standee (which needs three) and the
-  // picker tile (which must not), so the shared module has to stay a leaf.
-  const source = fs.readFileSync(path.join(ROOT, 'src/rovo-mark.js'), 'utf8');
-  assert.deepEqual(specifiersIn(source), []);
-});

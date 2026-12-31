@@ -10,7 +10,6 @@
 // readout needs repainting.
 
 import { node } from './dom.js';
-import { officePath } from '../office/keycard.js';
 import { createStrip, section, readout, button } from './strip.js';
 import { recallPanel, rememberPanel } from './panel-state.js';
 
@@ -47,15 +46,6 @@ export function createDevPanel({ camera, controls, onPhoto }) {
   // are already in when the room stops making sense. The log answers what the room
   // cannot — whether the events arrived at all, and what was in them — and a page
   // nobody can find is a page nobody uses (see src/debuglog.js).
-  const logGroup = section('Events');
-  const logLink = node('a', 'dev-btn dev-link', 'Debug log');
-  logLink.title = 'Every event arriving in this office, as text';
-  const at = officePath(window.location?.pathname ?? '');
-  // Outside an office there is no stream to tail, so the row says so rather than
-  // offering a link into nothing.
-  if (at) logLink.href = `/office/${at.keycard}/debuglog`;
-  else { logLink.textContent = 'No office'; logLink.title = 'This page is not inside an office'; }
-  logGroup.body.appendChild(logLink);
 
   // --- Screenshot ---
   //
@@ -110,32 +100,12 @@ export function createDevPanel({ camera, controls, onPhoto }) {
     // Markdown file. It went stale the moment that file moved, and it sent somebody
     // looking for "how do I connect my agents" into a source tree to read raw Markdown.
     // The docs are served by this very office now, so they are a row of their own.
-    linkRow('Repository:', 'GitHub', 'https://github.com/atlassian-labs/roving-office'),
-    // The links here that do not leave for the internet: these pages ship with the
-    // server, so they are served by whichever office you are looking at. Root-relative
-    // and not origin-absolute, because a hosted office and one on a laptop are
-    // different origins and only one of them could ever be written down here —
-    // and not document-relative either, because an office lives at `/office/<keycard>`
-    // and that would look for the docs inside it.
-    linkRow('Docs:', [
-      { text: 'For everyone', href: '/docs/user/index.html' },
-      { text: 'For developers', href: '/docs/developer/index.html' },
-      { text: 'Connect an agent', href: '/docs/user/connect-your-agents.html' },
-    ]),
-    // One row, three links, because they are one *kind* of thing: three rows each
-    // labelled `Docs:` spent two thirds of their width repeating the word, and the
-    // names had to carry "Library" to fill it. A short name under a shared label reads
-    // faster than a long one under its own.
-    linkRow('Libraries:', [
-      { text: 'Character Movements', href: '/docs/character-movements.html' },
-      { text: 'Items', href: '/docs/item-movements.html' },
-      { text: 'Layouts', href: '/docs/office-seeds.html' },
-    ]),
+    linkRow('Based on:', 'The Roving Office (Apache 2.0)', 'https://github.com/atlassian-labs/roving-office'),
   );
 
   // Controls first, passive readout last: the camera numbers are the one thing here
   // nobody reaches for, so they sit at the end where a squeeze reaches them first.
-  body.append(logGroup.el, shotGroup.el, camGroup.el, linksGroup.el);
+  body.append(shotGroup.el, camGroup.el, linksGroup.el);
 
   /**
    * A `label: link` line, in the same shape as a camera readout — or several

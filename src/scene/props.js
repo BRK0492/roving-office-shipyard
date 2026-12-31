@@ -1,9 +1,9 @@
-import { FLOOR_TOP, WINDOW_LEDGE_Y } from '../config.js';
-import { DESKS, STATIONS, FURNITURE, STATION_KINDS, FURNITURE_KINDS, DECOR, windowTroughPlacements, logoPlacements } from '../layout.js';
+import { FLOOR_TOP } from '../config.js';
+import { DESKS, STATIONS, FURNITURE, STATION_KINDS, FURNITURE_KINDS, DECOR } from '../layout.js';
 import { group, applyMaterialPalette, disposeSubtree } from './build.js';
-import { buildPlantKind, buildWindowTrough } from './plants.js';
-import { buildAceLogo, buildRovoLogo } from './standees.js';
-import { PROPS, buildDesk, buildWallClock } from './props/index.js';
+import { buildPlantKind } from './plants.js';
+import { buildHatRack, buildWorkstation, reskin, reskinBench } from '../shipyard/stations.js';
+import { PROPS, buildWallClock } from './props/index.js';
 import { movable, movables, unbuild, place, placed, drop } from './movables.js';
 
 // Builds every interior prop and returns interaction handles. Each prop is a
@@ -91,39 +91,8 @@ export function buildProps(scene, theme = null) {
 }
 
 /** Fixed planting and standees follow the new windows, without moving furniture. */
-function buildSillDecor(theme) {
-  const props = group();
-  const season = theme?.season ?? 'summer';
-  // Window troughs are up on the sills and are not floor props, so they are not
-  // tagged movable: see docs/developer/editor.md on what deliberately does not move.
-  // The mansard's glazed stairwell wall is built with no windows at all (see
-  // buildEnvironment) — the plain WINDOWS.back config it would otherwise read
-  // still lists two, so without this a trough plants itself on each sill
-  // regardless of whether the wall behind it exists.
-  const troughExclude = theme?.building === 'mansard'
-    ? [{ wall: 'back', window: 0 }, { wall: 'back', window: 1 }]
-    : [];
-  for (const t of windowTroughPlacements(troughExclude)) {
-    const trough = buildWindowTrough({ width: t.width, season });
-    trough.position.set(t.x, t.y, t.z);
-    trough.rotation.y = t.rotationY;
-    props.add(trough);
-  }
-
-  // Brand-mark standees, beside the sill planting above. Fixed for the same
-  // reason the troughs are: an object on a sill, not furniture on the floor —
-  // and placed per building for the same reason too, since the mansard has no
-  // back-wall sill for the ace to stand on (see logoPlacements).
-  const LOGO_HEIGHT = 0.9;   // 50% over the marks' original 0.6, to read from across the room
-  const LOGO_BUILDERS = { ace: buildAceLogo, rovo: buildRovoLogo };
-  for (const l of logoPlacements(theme?.building)) {
-    const { obj } = LOGO_BUILDERS[l.kind](LOGO_HEIGHT);
-    obj.position.set(l.x, WINDOW_LEDGE_Y, l.z);
-    obj.rotation.y = l.rotationY;
-    props.add(obj);
-  }
-
-  return props;
+function buildSillDecor() {
+  return group();
 }
 
 /**
@@ -134,7 +103,7 @@ function buildSillDecor(theme) {
  * sixth plant in the cycle and two neighbours still differ.
  */
 function buildDeskProp(spec, handles) {
-  const { obj, handle } = buildDesk(spec, DESKS.indexOf(spec));
+  const { obj, handle } = buildWorkstation(spec);
   handles.desks.push(handle);
   return movable(obj, `desk:${spec.id}`, {
     label: spec.id,
@@ -164,6 +133,7 @@ function buildDeskProp(spec, handles) {
  *   no prop to build
  */
 function buildStationProp(s, handles) {
+  if (s.kind === 'coatStand') return buildHatRack(s, handles);
   const def = PROPS[s.kind];
   if (!def) return null;
   if (def.mount) {
@@ -176,7 +146,7 @@ function buildStationProp(s, handles) {
     // moved on a delivery. Optional chaining hid it, and the headless tests could not
     // see it because they build no scenery.
     if (handles[s.kind]) handles.byStation[s.id] = handles[s.kind];
-    return mounted;
+    return reskin(mounted, s.kind, handles);
   }
   // The common pattern, which most kinds are: build, face the approach point,
   // register the handle under the kind's own name, and hand the editor a
@@ -187,6 +157,7 @@ function buildStationProp(s, handles) {
   // the one it just walked to. Both, because most callers legitimately want the former.
   handles[s.kind] = handle;
   handles.byStation[s.id] = handle;
+  reskin(obj, s.kind, handles);
   return placed(obj, s, STATION_KINDS[s.kind]?.label ?? s.kind);
 }
 
@@ -211,7 +182,7 @@ function buildFurnitureProp(spec, handles) {
   const label = FURNITURE_KINDS[spec.kind]?.label ?? spec.kind;
   const def = PROPS[spec.kind];
   if (!def) return null;
-  if (def.mount) return def.mount(spec, handles, label);
+  if (def.mount) return reskinBench(def.mount(spec, handles, label));
 
   const obj = def.build();
   // `spec.facing` is undefined for a lamp, which does not turn — and `rotation.y` will

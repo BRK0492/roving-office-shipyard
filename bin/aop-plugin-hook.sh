@@ -25,4 +25,15 @@ else
   harness=claude-code
 fi
 
+# Cloud sessions reach the internet through a proxy, which Node ignores unless told. A hook
+# may not inherit that address; such a machine then keeps it in ~/.ccr.
+export NODE_USE_ENV_PROXY=1 NODE_NO_WARNINGS=1
+if [ -z "${HTTPS_PROXY:-}" ] && [ -r "$HOME/.ccr/README.md" ]; then
+  proxy=$(sed -n 's/.*local proxy at \(http:\/\/127\.0\.0\.1:[0-9][0-9]*\).*/\1/p' "$HOME/.ccr/README.md" | head -n 1)
+  [ -z "$proxy" ] || export HTTPS_PROXY="$proxy"
+fi
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -r "$HOME/.ccr/ca-bundle.crt" ]; then
+  export NODE_EXTRA_CA_CERTS="$HOME/.ccr/ca-bundle.crt"
+fi
+
 exec sh "$plugin_root/bin/aop-node.sh" "$plugin_root/bin/aop-send.cjs" "$harness"

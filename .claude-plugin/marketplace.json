@@ -1,15 +1,15 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "roving-office",
-  "description": "The Roving Office: a soft-3D isometric office that shows what your coding agents are doing, live.",
+  "name": "roving-office-shipyard",
+  "description": "A shipyard that shows what your coding agents are doing, live. A fork of The Roving Office.",
   "owner": {
     "name": "Mike Cannon-Brookes"
   },
   "plugins": [
     {
-      "name": "roving-office",
+      "name": "roving-office-shipyard",
       "source": "./",
-      "description": "Watch your coding-agent sessions as characters in a soft-3D isometric office."
+      "description": "Shows your Claude Code sessions as workers in a shipyard."
     }
   ]
 }

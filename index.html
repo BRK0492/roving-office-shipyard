@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Roving Office</title>
+  <title>Shipyard</title>
   <!-- Absolute, not relative: this shell is served for every path under
        /office/<keycard>, and "./styles.css" would be looked for inside the office. -->
   <link rel="stylesheet" href="/styles.css" />
@@ -12,9 +12,7 @@
        the root and carries 16/32/48 in the one file; the PNG is what everything
        modern prefers, and the touch icon is what iOS puts on a home screen.
        All sizes are exported from assets/logo.png. -->
-  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-  <link rel="icon" type="image/png" href="/assets/icon-192.png" sizes="192x192" />
-  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="/assets/shipyard-icon.svg" />
   <!-- Three.js via ES module import map (no build step). Vendored locally under
        /vendor/three — see vendor/three/README.md — rather than loaded from a
        public CDN. -->
@@ -38,7 +36,7 @@
       <div id="fpv-vignette" aria-hidden="true"></div>
       <header id="title-bar">
         <div class="brand">
-          <h1><img class="brand-mark" src="/assets/logo-64.png" alt="" width="64" height="64" />The Roving Office</h1>
+          <h1><img class="brand-mark" src="/assets/shipyard-icon.svg" alt="" width="64" height="64" />Shipyard</h1>
           <!-- The office's keycard: its whole address, and the only way back into
                it. Built by src/ui/keycard-chip.js. -->
           <div id="keycard-chip" class="keycard-chip"></div>
@@ -55,6 +53,7 @@
                "Close": two ways to shut things and none to open one.
                This is the one control that leads to all of them. Wired in src/main.js to
                the same registry entry `?` fires, so the two cannot drift. -->
+          <button id="agents-button" class="help-button" type="button" aria-label="Show or hide the agents list">☰</button>
           <button id="help-button" class="help-button" type="button"
                   aria-label="Keyboard shortcuts and panels" aria-haspopup="dialog">?</button>
         </div>
@@ -133,7 +132,7 @@
            which also hides the title bar for the duration. -->
       <div id="fpv-hud" class="hidden" aria-live="polite"></div>
 
-      <div id="loading">Opening the office…</div>
+      <div id="loading">Opening the shipyard…</div>
     </div>
   </div>
 

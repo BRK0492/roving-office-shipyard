@@ -327,7 +327,7 @@ html, body {
      bottom — the STATUS legend and the mailbox line were unreachable rather than merely
      below the fold. */
   max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px);
-  overflow: auto;
+  overflow: hidden auto;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -2857,7 +2857,7 @@ body.debuglog #title-bar { max-width: none; border-radius: 0; }
 .kc-note { color: var(--sage); box-shadow: var(--shadow-panel); font-size: 12px; }
 #agent-panel h2, #dev-panel h2, #scene-panel h2, #editor-panel h2 { font-size: 16px; color: var(--text); text-transform: none; letter-spacing: -0.2px; padding-right: 26px; }
 #agent-panel { padding: 16px; }
-.agent-row { padding: var(--space-3) var(--space-2); row-gap: 4px; border-radius: var(--radius-control); background: transparent; }
+.agent-row { padding: 6px var(--space-2); row-gap: 1px; border-radius: var(--radius-control); background: transparent; }
 #agent-list { gap: 2px; }
 .roster-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 12px 4px 20px; font-size: var(--text-small); line-height: 18px; color: var(--muted); }
 .roster-empty strong { color: var(--text); font-size: var(--text-body); }
@@ -3081,4 +3081,9 @@ body.debuglog #title-bar { max-width: none; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .welcome-hint { transition: none; }
+}
+
+/* A phone has no room for the keycard, and nobody needs it to find this one yard. */
+@media (max-width: 700px) {
+  #keycard-chip { display: none; }
 }

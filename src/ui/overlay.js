@@ -617,7 +617,7 @@ export function createOverlay(initialManager, { onSelect, onFollowAlong } = {}) 
 
   function showEmptyMailbox() {
     deliveryBody.innerHTML = '';
-    const empty = node('div', 'mail-empty', 'Mailbox is empty');
+    const empty = node('div', 'mail-empty', 'No jobs waiting');
     deliveryBody.appendChild(empty);
   }
 
@@ -663,7 +663,7 @@ export function createOverlay(initialManager, { onSelect, onFollowAlong } = {}) 
     // package are different amounts of work leaving the box, and the line used to say
     // "took one" either way.
     const took = entry.by
-      ? (entry.arrival ? `${entry.by} took a ${entry.arrival}` : `${entry.by} took one`)
+      ? (entry.arrival ? `${entry.by} took the job` : `${entry.by} took the job`)
       : null;
 
     if (waiting > 0) {
@@ -679,7 +679,7 @@ export function createOverlay(initialManager, { onSelect, onFollowAlong } = {}) 
       // collection never announced.
       deliveryBody.innerHTML = '';
       deliveryBody.appendChild(mailItem(
-        entry.at, 'Mailbox is empty', took, null, entry.arrival ?? null
+        entry.at, 'No jobs waiting', took, null, entry.arrival ?? null
       ));
       setFlag(false);
     } else {
