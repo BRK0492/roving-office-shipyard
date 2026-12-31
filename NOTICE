@@ -48,5 +48,7 @@ EVERYTHING ELSE
 
 Third-party software notices, and the licence texts that must travel with a copy,
 are in THIRD_PARTY_NOTICES.txt and vendor/. Per-file provenance is in
-third-party/inventory.json. The shipyard and its models were made for this fork;
-the boat is made up and is no real ship.
+third-party/inventory.json. The shipyard was made for this fork.
+The tug was modelled by hand after a common type of harbour tug, without its
+builder's name, logo or livery; it is not made, endorsed or supported by any
+shipbuilder.

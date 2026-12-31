@@ -210,7 +210,7 @@
         "claude-marketplace",
         "cloudflare-page"
       ],
-      "review": "Written for this fork and built from tools/shipyard-models. The boat is made up and is no real ship."
+      "review": "Written for this fork and built from tools/shipyard-models. The tug was modelled by hand after a common type of harbour tug, without its builder's name, logo or livery; its finished shape is kept in tools/shipyard-models/tug."
     }
   ],
   "npmEvidence": {

@@ -1,9 +1,9 @@
-// Everything in the yard except the boat: hall, yard outside, work places, people and tools.
+// Everything in the yard except the tug: hall, yard outside, work places, people and tools.
 // Metres, y up; back wall z = 0, left wall x = 0. Each part is drawn into a named root,
 // and export.js writes those roots to assets/shipyard.
 import * as THREE from 'three';
 import { V, beam, box, canvas, ctex, cyl, lerp, pipe, rbox, rng, tube } from './helpers.js';
-import { buildBoat } from './boat.js';
+import { buildTug } from './tug.js';
 
 const LAMPS = [
   [11.6, 4.6],
@@ -301,10 +301,10 @@ into('hall', () => {
 const KY = 6.35,
   TX = 24,
   TZ = 16.6;
+const tug = await buildTug(LITE);
 into('tug', () => {
-  const boat = buildBoat(LITE);
-  boat.position.set(TX, 0, TZ);
-  scene.add(boat);
+  tug.position.set(TX, 0, TZ);
+  scene.add(tug);
 });
 into('hall', () => {
   // dry-dock blocks under the keel and bilge

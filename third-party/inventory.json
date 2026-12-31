@@ -390,7 +390,7 @@
         "claude-marketplace",
         "cloudflare-page"
       ],
-      "review": "Written for this fork and built from tools/shipyard-models. The boat is made up and is no real ship.",
+      "review": "Written for this fork and built from tools/shipyard-models. The tug was modelled by hand after a common type of harbour tug, without its builder's name, logo or livery; its finished shape is kept in tools/shipyard-models/tug.",
       "files": [
         {
           "path": "assets/shipyard-icon.svg",
@@ -403,6 +403,22 @@
         {
           "path": "assets/shipyard/full-1.webp",
           "sha256": "6ef199fdbdc7f16d167b8cb982ca7da83617c5a9defe091c68732c885066272d"
+        },
+        {
+          "path": "assets/shipyard/full-10.webp",
+          "sha256": "3e03eeb5a8dd5c3f2f80b45426dad078052f9826e861c4d5d794c1ba41198ae5"
+        },
+        {
+          "path": "assets/shipyard/full-11.webp",
+          "sha256": "a5b63d930a1894048c70c6be90140883b35c14b4876c29d066f3dc15767c527f"
+        },
+        {
+          "path": "assets/shipyard/full-12.webp",
+          "sha256": "decd13b867b1bfb05cc8a6a638aa03aa9d905a158d61ba5b70d732387f15966e"
+        },
+        {
+          "path": "assets/shipyard/full-13.webp",
+          "sha256": "4b3d08f68f81a45890582ea3c198bca3a785f266570a2040204c7e0b40aea6ca"
         },
         {
           "path": "assets/shipyard/full-2.webp",
@@ -426,23 +442,23 @@
         },
         {
           "path": "assets/shipyard/full-7.webp",
-          "sha256": "a5b63d930a1894048c70c6be90140883b35c14b4876c29d066f3dc15767c527f"
+          "sha256": "200111c1a60abfa83dc6bf59b2def029b02a63d75cc086abd60d89b97431e73e"
         },
         {
           "path": "assets/shipyard/full-8.webp",
-          "sha256": "decd13b867b1bfb05cc8a6a638aa03aa9d905a158d61ba5b70d732387f15966e"
+          "sha256": "26ed230e498e5b7d512ca1a37d9f8f3d37bb7fbd8ee4973bb18f74ff5d4feb27"
         },
         {
           "path": "assets/shipyard/full-9.webp",
-          "sha256": "4b3d08f68f81a45890582ea3c198bca3a785f266570a2040204c7e0b40aea6ca"
+          "sha256": "d4d662f51b5c6bbbf9d1758e91e503f974fb3f20f91c63beae987877250f5d74"
         },
         {
           "path": "assets/shipyard/full.bin.gz",
-          "sha256": "2d2fd3286c38484fdf296651cc6c4e22faab1f6c5b9e0c8d87ba58aceca247ff"
+          "sha256": "ee50fc22f223ed58b38567b9339741f506e98badd7242252f4a48aca2c7a0c9a"
         },
         {
           "path": "assets/shipyard/full.json",
-          "sha256": "6489dd2c4ee210d758b209d4c0e3a4356eeef3fc28ce4c1d2d81cbb2973d5dbf"
+          "sha256": "391ad86158daba742cefdc55ab07e521f9f688b3f6f6138ad5fa38b852374b3a"
         },
         {
           "path": "assets/shipyard/lite-0.webp",
@@ -451,6 +467,22 @@
         {
           "path": "assets/shipyard/lite-1.webp",
           "sha256": "6ef199fdbdc7f16d167b8cb982ca7da83617c5a9defe091c68732c885066272d"
+        },
+        {
+          "path": "assets/shipyard/lite-10.webp",
+          "sha256": "3e03eeb5a8dd5c3f2f80b45426dad078052f9826e861c4d5d794c1ba41198ae5"
+        },
+        {
+          "path": "assets/shipyard/lite-11.webp",
+          "sha256": "a5b63d930a1894048c70c6be90140883b35c14b4876c29d066f3dc15767c527f"
+        },
+        {
+          "path": "assets/shipyard/lite-12.webp",
+          "sha256": "decd13b867b1bfb05cc8a6a638aa03aa9d905a158d61ba5b70d732387f15966e"
+        },
+        {
+          "path": "assets/shipyard/lite-13.webp",
+          "sha256": "4b3d08f68f81a45890582ea3c198bca3a785f266570a2040204c7e0b40aea6ca"
         },
         {
           "path": "assets/shipyard/lite-2.webp",
@@ -474,23 +506,23 @@
         },
         {
           "path": "assets/shipyard/lite-7.webp",
-          "sha256": "a5b63d930a1894048c70c6be90140883b35c14b4876c29d066f3dc15767c527f"
+          "sha256": "9bb43e947350e6f79a08d850fbca8c22139c27eba990d58a20d1fedac3eab93d"
         },
         {
           "path": "assets/shipyard/lite-8.webp",
-          "sha256": "decd13b867b1bfb05cc8a6a638aa03aa9d905a158d61ba5b70d732387f15966e"
+          "sha256": "979258508935b27110fe0f8f06cfe8eec2171a3133304def29c8f3e444dbc6de"
         },
         {
           "path": "assets/shipyard/lite-9.webp",
-          "sha256": "4b3d08f68f81a45890582ea3c198bca3a785f266570a2040204c7e0b40aea6ca"
+          "sha256": "925bc16c6374f60fbdcfddce0e22434da617d9abda8dcddf77f47d184e11b66a"
         },
         {
           "path": "assets/shipyard/lite.bin.gz",
-          "sha256": "22c887330ba13fb72fba8582cdf8d5000d65456ac59553660c294dd09972c903"
+          "sha256": "0c96135ffdec191d27b917c2aa7ec3fe1f8acb022dd0fd324902f55b73735173"
         },
         {
           "path": "assets/shipyard/lite.json",
-          "sha256": "d35e64406d129a449e220bbbdf6b7e666a9d501d22896b93fdeb16b47820b0a1"
+          "sha256": "0ccfe602afec0b0a9af0f9854f2a27a5a56e4bcd1af8051e1649fa045757ad29"
         }
       ],
       "licenseEvidence": [

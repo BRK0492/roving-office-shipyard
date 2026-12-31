@@ -11,5 +11,5 @@
 - After changing `hooks/`, `bin/aop-send.cjs`, `bin/aop-plugin-hook.sh`, `bin/lib/` or
   `bin/mappers/`, raise the version in `package.json`, `.claude-plugin/plugin.json` and
   `.codex-plugin/plugin.json`. Claude Code only fetches a plugin again when its version changed.
-- Do not add company logos or models of real ships. See [NOTICE](NOTICE).
+- Do not add company names, logos or liveries, on ships either. See [NOTICE](NOTICE).
 - Comments in older code may name files of the original project that this fork removed.

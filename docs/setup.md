@@ -150,8 +150,9 @@ Without an office to reach, the plugin does nothing.
 
 - **Name on the page:** `Shipyard` in [index.html](../index.html).
 - **Where things stand:** [src/shipyard/plan.js](../src/shipyard/plan.js).
-- **The hall, the boat and the workers:** [tools/shipyard-models](../tools/shipyard-models).
-  The sign on the wall is in `yard.js`, the boat in `boat.js`. Then run `npm run yard:models`,
+- **The hall, the tug and the workers:** [tools/shipyard-models](../tools/shipyard-models).
+  The sign on the wall is in `yard.js`, the tug in `tug.js`, where you
+  can dock another ship. Then run `npm run yard:models`,
   which needs Google Chrome.
 
 ## When something is off
