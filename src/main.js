@@ -642,6 +642,7 @@ function setLights(mode) {
 registerGesture({
   id: 'camera-zoom',
   keys: ['Scroll wheel'],
+  touch: ['Pinch'],
   label: 'Zoom scene in / out',
   group: 'Scene',
   order: 4,
@@ -649,6 +650,7 @@ registerGesture({
 registerGesture({
   id: 'camera-rotate',
   keys: ['Drag'],
+  touch: ['One finger'],
   label: 'Rotate scene',
   group: 'Scene',
   order: 5,
@@ -656,6 +658,7 @@ registerGesture({
 registerGesture({
   id: 'camera-pan',
   keys: ['Ctrl', 'Drag'],
+  touch: ['Two fingers'],
   label: 'Move scene',
   group: 'Scene',
   order: 6,
@@ -886,6 +889,7 @@ register({
 registerGesture({
   id: 'select-agent',
   keys: ['Click'],
+  touch: ['Tap'],
   label: 'Select an agent',
   group: 'Agents',
   order: 0,
@@ -899,6 +903,7 @@ registerGesture({
 register({
   id: 'fpv',
   keys: ['F'],
+  touch: false, // the button in the agent's own panel does this
   label: 'First person view of the selected agent',
   group: 'Agents',
   order: 1,
@@ -933,7 +938,33 @@ function highlightSelected() {
 
 // Click-to-select via raycasting.
 let downXY = null;
-canvas.addEventListener('pointerdown', (e) => { downXY = [e.clientX, e.clientY]; });
+// Two fingers are a pinch or a pan, never a tap, however little either of them moved.
+let fingers = 0;
+let gesture = false;
+canvas.addEventListener('pointerdown', (e) => {
+  downXY = [e.clientX, e.clientY];
+  if (e.pointerType !== 'touch') return;
+  if (e.isPrimary) { fingers = 0; gesture = false; }
+  fingers += 1;
+  if (fingers > 1) gesture = true;
+});
+
+/** The agent within a fingertip of a tap that hit nobody, measured to the middle of the body. */
+function agentNear(x, y, box, reach = 30) {
+  let best = null;
+  let nearest = reach;
+  const at = new THREE.Vector3();
+  for (const { agent } of world.manager.agents.values()) {
+    if (!agent.root.visible) continue;
+    agent.root.getWorldPosition(at);
+    at.y += 0.8;
+    at.project(activeCamera());
+    if (Math.abs(at.z) > 1) continue;
+    const away = Math.hypot(box.left + (at.x + 1) / 2 * box.width - x, box.top + (1 - at.y) / 2 * box.height - y);
+    if (away < nearest) { nearest = away; best = agent.id; }
+  }
+  return best;
+}
 canvas.addEventListener('pointerup', (e) => {
   // Edit mode owns the pointer: a click there picks up furniture, and selecting the
   // agent standing behind the desk you just grabbed is not what was meant. Checked
@@ -945,7 +976,9 @@ canvas.addEventListener('pointerup', (e) => {
   if (!downXY) return;
   const moved = Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]);
   downXY = null;
-  if (moved > 6) return;
+  const touch = e.pointerType === 'touch';
+  if (touch && gesture) return;
+  if (moved > (touch ? 12 : 6)) return;
 
   // Relative to the canvas and offset by where it starts, not to the window. A canvas
   // that does not fill the window — a phone whose visible area differs from the layout
@@ -962,7 +995,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (hits.length) {
     overlay.setSelected(world.manager.agentIdFromObject(hits[0].object));
   } else {
-    overlay.setSelected(null);
+    overlay.setSelected(touch && !ride.id ? agentNear(e.clientX, e.clientY, box) : null);
   }
 });
 

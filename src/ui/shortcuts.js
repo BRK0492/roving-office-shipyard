@@ -16,6 +16,7 @@
 // Mouse gestures can't be dispatched from here, so they register as
 // documentation-only entries, next to the code that implements them.
 
+import { onTouchScreen } from './touch.js';
 import { closeButton, ensureHost, node } from './dom.js';
 
 /**
@@ -269,6 +270,7 @@ export function createShortcutsPanel() {
   const titleKey = document.createElement('kbd');
   titleKey.textContent = '?';
   title.appendChild(titleKey);
+  const titleText = title.firstChild;
   head.append(title, closeButton('Shortcuts', () => hide()));
 
   const bodyEl = node('div', 'sc-body');
@@ -281,7 +283,19 @@ export function createShortcutsPanel() {
 
   function render() {
     bodyEl.innerHTML = '';
-    for (const group of grouped()) {
+    // On a phone the same list is a menu: what a finger can do, and buttons for the rest.
+    const touch = onTouchScreen();
+    titleText.textContent = touch ? 'Controls' : 'Keyboard shortcuts';
+    titleKey.hidden = touch;
+    card.classList.toggle('sc-touch', touch);
+    for (const { name, items } of grouped()) {
+      const group = {
+        name,
+        items: touch
+          ? items.filter((i) => i.touch !== false && (i.touch || typeof i.onPress === 'function'))
+          : items,
+      };
+      if (!group.items.length) continue;
       const section = node('section', 'sc-group');
 
       const h = node('h3', '', group.name);
@@ -310,7 +324,8 @@ export function createShortcutsPanel() {
         }
 
         const keys = node('span', 'sc-keys');
-        item.keys.forEach((k, i) => {
+        const shown = touch ? (item.touch ?? []) : item.keys;
+        shown.forEach((k, i) => {
           if (i > 0) {
             // `+` for a chord, `/` for a choice. The two used to render alike, so
             // the pair that turns a prop read as though both brackets were held.
@@ -324,7 +339,8 @@ export function createShortcutsPanel() {
         const label = node('span', 'sc-label');
         appendLabel(label, item.label);
 
-        row.append(keys, label);
+        if (shown.length) row.append(keys);
+        row.append(label);
         section.appendChild(row);
       }
 

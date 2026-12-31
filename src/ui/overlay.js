@@ -319,7 +319,7 @@ export function createOverlay(initialManager, { onSelect, onFollowAlong } = {}) 
     const rows = [
       ['Source', sourceVal],
       ['Status', statusVal],
-      ['Agent ID', a.id],
+      ['Agent ID', node('span', 'v v-id', a.id)],
       ['Drink Preference', a.drink?.name ?? '—'],
     ];
 

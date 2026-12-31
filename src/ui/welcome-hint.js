@@ -21,6 +21,7 @@
 // arrival, and an arrival that only ever happens once is not an arrival. Its own
 // × and its own fade are untouched.
 
+import { onTouchScreen } from './touch.js';
 import { node } from './dom.js';
 
 const VISIBLE_MS = 20_000;
@@ -72,7 +73,8 @@ export function createWelcomeHint() {
   const copy = node('span', 'welcome-copy');
   copy.append(node('strong', '', 'Watch. Play. Discover.'), " (You can't break anything)");
   const shortcuts = node('span', 'welcome-shortcuts');
-  shortcuts.append('If lost, type ', node('kbd', '', '?'), '.');
+  if (onTouchScreen()) shortcuts.append('Tap a worker to see their job.');
+  else shortcuts.append('If lost, type ', node('kbd', '', '?'), '.');
 
   /*
    * The other question, and it is addressed to the other reader.

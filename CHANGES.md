@@ -18,6 +18,8 @@ Forked from [atlassian-labs/roving-office](https://github.com/atlassian-labs/rov
 **Changed**
 
 - The Claude Code plugin is called `roving-office-shipyard`, so it can stand beside the original.
+- Phones: the panels are sheets along the bottom, following a worker uses the full width, and the
+  help panel lists what a finger does.
 - Name tags stack instead of hiding each other, and the list follows every change of status.
 
 **Removed**

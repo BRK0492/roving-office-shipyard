@@ -3087,3 +3087,62 @@ body.debuglog #title-bar { max-width: none; border-radius: 0; }
 @media (max-width: 700px) {
   #keycard-chip { display: none; }
 }
+
+/* --- Narrow screens -------------------------------------------------------- */
+/* Following somebody: the caption used to leave 280px free on both sides for the panels
+   beside it, which on a phone left it no width at all. Here it takes the top of the
+   screen, and the other panels step aside until you step out, since the caption
+   says the same and the view is what you came for. */
+@media (max-width: 1100px) {
+  #fpv-hud { width: min(680px, calc(100vw - 32px)); z-index: 29; }
+  #ui.riding #inspector, #ui.riding #agent-panel { display: none; }
+}
+@media (max-width: 700px) {
+  #fpv-hud { top: 8px; left: 8px; right: 8px; width: auto; transform: none; padding: 8px 8px 12px 14px; gap: 4px; }
+  .fpv-exit { display: none; }
+  .fpv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fpv-head .panel-close { margin-left: auto; }
+  .fpv-body { flex-direction: column; gap: 6px; padding-right: 6px; }
+  .fpv-group:first-child h4 { display: none; }
+  .fpv-group + .fpv-group { flex: none; flex-direction: row; align-items: baseline; gap: 8px; border-left: 0; padding-left: 0; }
+  .fpv-doing { min-height: 0; padding-top: 0; }
+  .fpv-job-label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+  /* The list is a sheet along the bottom, like the panel of one agent, with one thing to
+     scroll rather than a list that scrolls inside a panel that scrolls. */
+  #agent-panel { left: 8px; right: 8px; width: auto; }
+  #agent-list { max-height: none; }
+  #agent-panel, #inspector { max-height: 52dvh; overscroll-behavior: contain; }
+  #inspector h2 { font-size: 20px; line-height: 24px; }
+  /* The scene menu hangs from the bar rather than from its button, so it cannot run off the side. */
+  .switcher { position: static; }
+  .switcher-menu { left: 0; right: auto; width: calc(100vw - 16px); min-width: 0; max-width: none; }
+
+  /* One sheet at a time along the bottom. */
+  #ui:has(#agent-panel:not(.hidden)) .welcome-hint, #ui:has(#inspector:not(.hidden)) .welcome-hint, #ui.riding .welcome-hint { display: none; }
+  /* A long code that tells a person on a phone nothing. */
+  #inspector-body .kv:has(.v-id) { display: none; }
+}
+/* A phone on its side: little height, so the bar stays on one line and the panels use it all. */
+@media (max-height: 500px) and (min-width: 701px) {
+  #title-bar { flex-wrap: nowrap; top: 8px; }
+  #agent-panel, #inspector { bottom: 8px; max-height: calc(100dvh - 76px); }
+  #agent-list { max-height: none; }
+}
+
+/* Worked with a finger: no keys to name, targets a fingertip can hit, and fields at 16px,
+   because iOS zooms the whole page in on anything smaller and leaves it there. */
+@media (hover: none) and (pointer: coarse) {
+  .fpv-exit { display: none; }
+  .fpv-head .panel-close { margin-left: auto; }
+  .help-button { width: 40px; height: 40px; }
+  .switcher-trigger, .source-badge { min-height: 40px; }
+  .panel-close, .welcome-close { width: 40px; height: 40px; }
+  .welcome-close { top: 4px; right: 4px; }
+  .insp-follow { min-height: 44px; }
+  .pp-field, .kd-field, input[type='text'], input[type='password'] { font-size: 16px; }
+  .pp-go { min-height: 44px; }
+  .sc-touch .sc-keys { flex-basis: 96px; }
+  .sc-touch .sc-row { min-height: 40px; align-items: center; }
+  .sc-touch .sc-row-go { min-height: 44px; margin: 6px 0; padding: 8px 12px; background: var(--surface-soft); border-radius: 8px; }
+}
