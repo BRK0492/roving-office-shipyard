@@ -9,6 +9,14 @@ to your agents underneath is theirs. It is not made, endorsed or supported by At
 
 ![The shipyard: a tug on dock blocks in an industrial hall, with workers around it](docs/shipyard.jpg)
 
+> **Disclaimer.** This is a personal hobby project, made with Claude. The tug is modelled after the
+> [Damen RSD Tug 2513 Electric](https://www.damen.com/vessels/tugs/electric-tugs/rsd-tug-2513-electric).
+> It is not an official Damen product, and it was not commissioned, reviewed or endorsed by Damen.
+> The model is based on public sources only: Damen's published dimensions and pictures. The rest is
+> measured from those pictures, estimated or assumed. It contains no confidential information from
+> Damen, and it is not a design drawing. The Damen name belongs to Damen; it is used here only to say
+> where the tug comes from.
+
 ## Look around first
 
 You need [Node.js](https://nodejs.org/) 24 or newer and a browser.

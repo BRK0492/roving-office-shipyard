@@ -49,6 +49,8 @@ EVERYTHING ELSE
 Third-party software notices, and the licence texts that must travel with a copy,
 are in THIRD_PARTY_NOTICES.txt and vendor/. Per-file provenance is in
 third-party/inventory.json. The shipyard was made for this fork.
-The tug was modelled by hand after a common type of harbour tug, without its
-builder's name, logo or livery; it is not made, endorsed or supported by any
-shipbuilder.
+The tug is modelled after the Damen RSD Tug 2513 Electric, from public sources only:
+https://www.damen.com/vessels/tugs/electric-tugs/rsd-tug-2513-electric
+It carries no Damen name, logo or livery. It is not an official Damen product, and
+it was not commissioned, reviewed or endorsed by Damen. The Damen name belongs to
+Damen.
