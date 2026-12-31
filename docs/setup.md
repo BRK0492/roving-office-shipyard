@@ -60,6 +60,9 @@ start new ones. To check it:
 npm run connect:claude:status
 ```
 
+If it says that `claude` is missing, you have only the desktop app. Then ask Claude to run the
+two commands in this step for you: inside a session they find the app's own copy.
+
 ### Tell the yard which team a session belongs to
 
 A session with the name of one of your teams moves that team's worker. Any other session gets

@@ -110,13 +110,18 @@ function loadSettings(file) {
 // "not installed". That silently disabled the whole plugin route on every machine.
 function claudeCli() {
   try {
-    return execFileSync('/bin/sh', ['-c', 'command -v claude'], { encoding: 'utf8' }).trim() || null;
-  } catch { return null; }
+    const found = execFileSync('/bin/sh', ['-c', 'command -v claude'], { encoding: 'utf8' }).trim();
+    if (found) return found;
+  } catch { /* not on the PATH */ }
+  // The desktop app brings its own copy and puts no `claude` on the PATH, but a session
+  // tells the commands it runs where that copy is.
+  const own = process.env.CLAUDE_CODE_EXECPATH;
+  return own && fs.existsSync(own) ? own : null;
 }
 
 function claude(args) {
   try {
-    const out = execFileSync('claude', args, { cwd: REPO, encoding: 'utf8', timeout: 60000 });
+    const out = execFileSync(claudeCli() ?? 'claude', args, { cwd: REPO, encoding: 'utf8', timeout: 60000 });
     return { ok: true, out: out.trim() };
   } catch (err) {
     return { ok: false, out: `${err.stdout ?? ''}${err.stderr ?? ''}`.trim() || err.message };
