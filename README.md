@@ -14,7 +14,7 @@ to your agents underneath is theirs. It is not made, endorsed or supported by At
 You need [Node.js](https://nodejs.org/) 24 or newer and a browser.
 
 ```bash
-git clone https://github.com/BRK0492/roving-office.git shipyard
+git clone https://github.com/BRK0492/roving-office-shipyard.git shipyard
 cd shipyard
 node server.cjs
 ```

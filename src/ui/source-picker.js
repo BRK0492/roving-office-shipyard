@@ -96,7 +96,7 @@ export function createSourcePicker() {
   // are guaranteed to meet the one-line route. Two links rather than one because they
   // are two audiences: the first is for reading how, the second for having it done.
   const selfSetup = node('a', '', 'let an agent set itself up');
-  selfSetup.href = 'https://github.com/BRK0492/roving-office/blob/main/docs/setup.md';
+  selfSetup.href = 'https://github.com/BRK0492/roving-office-shipyard/blob/main/docs/setup.md';
   selfSetup.target = '_blank';
   selfSetup.rel = 'noopener noreferrer';
   sub.append('Select one or more sources, and ', guide, ' — or ', selfSetup, '.');

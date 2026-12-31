@@ -130,7 +130,7 @@ Claude Code sessions in the cloud, or on other computers, can feed the same yard
 1. Install the plugin there:
 
    ```bash
-   claude plugin marketplace add BRK0492/roving-office
+   claude plugin marketplace add BRK0492/roving-office-shipyard
    claude plugin install roving-office-shipyard@roving-office-shipyard
    ```
 

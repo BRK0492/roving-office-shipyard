@@ -5,8 +5,8 @@
   "author": {
     "name": "Mike Cannon-Brookes"
   },
-  "homepage": "https://github.com/BRK0492/roving-office",
-  "repository": "https://github.com/BRK0492/roving-office",
+  "homepage": "https://github.com/BRK0492/roving-office-shipyard",
+  "repository": "https://github.com/BRK0492/roving-office-shipyard",
   "keywords": [
     "observability",
     "visualisation",
@@ -25,7 +25,7 @@
     "defaultPrompt": [
       "Check whether The Roving Office adapter is connected."
     ],
-    "websiteURL": "https://github.com/BRK0492/roving-office",
+    "websiteURL": "https://github.com/BRK0492/roving-office-shipyard",
     "brandColor": "#D7A76B"
   }
 }
